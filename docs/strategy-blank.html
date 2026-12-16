@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hook the Impossible · 空白版</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ec;color:#193c42;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+header{background:#10363e;color:#fff;display:flex;align-items:center;gap:12px;padding:16px 4%;flex-wrap:wrap;position:sticky;top:0;z-index:2}
+header b{margin-right:auto;letter-spacing:.04em}button,select,textarea{font:inherit;color:inherit;border:1px solid #c2cfca;background:white;border-radius:7px;padding:7px 13px}button,select{cursor:pointer;font-size:14px;color:#123940}button:hover,button:focus-visible{background:#e3efe9}button.primary{background:#ffcf85;border-color:transparent;font-weight:bold}button:disabled{opacity:.4;cursor:auto}
+main{max-width:1190px;margin:auto;display:grid;grid-template-columns:245px minmax(0,1fr);gap:5%;padding:24px 3% 80px}nav{position:sticky;top:95px;max-height:calc(100vh - 116px);overflow:auto}nav button{border:none;background:none;width:100%;display:block;text-align:left;padding:7px 8px}nav button[aria-current=true]{background:#195d61;color:white}small,footer,#progress{font-size:13px;color:#526b6d}#msg{color:#ffdb9f;font-size:13px}
+h1{font-size:30px;margin:0}h2{font-size:18px;margin:5px 0 14px}article{margin:16px 0;background:#fff;border:1px solid #dbe0d9;border-radius:12px;padding:20px 24px;break-inside:avoid}em{font: bold 13px monospace;color:#a04e25;margin-right:10px}aside{padding:15px 20px;border-left:4px solid #d88650;background:#fff0d9;margin:16px 0;font-size:15px}.ref{background:#e7f3ed;padding:12px 15px;margin-bottom:16px;border-radius:5px;font-size:15px}.idea{background:#f3ecf6;color:#5b4269}.ref b{margin-right:12px}label{font-size:14px;font-weight:bold;display:flex;justify-content:space-between;align-items:center}textarea{display:block;width:100%;resize:vertical;min-height:96px;margin-top:9px;line-height:1.65;padding:12px}textarea::placeholder{color:#6a7c80}textarea:focus,select:focus{outline:2px solid #2d8881}.bar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0}#jump{display:none}p{margin:8px 0}.paper{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:840px){main{display:block;padding:15px}nav{display:none}#jump{display:block;width:100%;margin-bottom:12px}header{position:static;gap:6px}header b{width:100%}article{padding:14px}h1{font-size:24px}}
+@media print{header,nav,.bar,#jump,textarea,select,#progress,footer{display:none!important}main{display:block;padding:0}.paper{display:block}article{border:none;border-top:1px solid #ccc}h1{break-before:page}h1:first-child{break-before:auto}}
+</style>
+<header><b>HOOK THE IMPOSSIBLE　/　空白版</b><span id="msg"></span><button id="save">保存可续填副本</button><button class="primary" id="send">导出给助手</button></header>
+<main><nav id="chapters" aria-label="章节"></nav><section><select id="jump" aria-label="章节选择"></select>
+<div id="progress"></div><div id="page"></div><div class="bar"><button id="prev">← 上一章</button><button id="all">展开全部 / 打印预览</button><button id="next">下一章 →</button></div>
+<footer>中文名待定　·　规则基线 v0.10.0 / f03d414　·　2026-12-16<br>离线填写，无需登录。原文件不会自动改写。离开前点“保存可续填副本”，下次打开最新下载的 HTML。导出只包含已填内容，请自行发回对话。浏览器打印全部章节前请先展开全部。</footer></section></main>
+<script id="snapshot" type="application/json">{}</script>
+<script>
+const book=[{"title":"先写这一页","desc":"决定这次想做什么","rows":[{"id":"01.1","q":"闭上眼睛，最想让玩家记住哪个画面？","h":"我想让玩家看到……他做了……接着……"},{"id":"01.2","q":"玩家要亲手完成什么，才会觉得自己很厉害？","h":"玩家靠自己判断……如果做对了……"},{"id":"01.3","q":"哪两个选项应该让人犹豫？","h":"一边是……另一边是……我希望他纠结……"},{"id":"01.4","q":"这一局结束后，玩家会说“下次我要……”什么？","h":"如果刚才没有……下次我想……"},{"id":"01.5","q":"这一轮只做好哪件事？什么一定保留，什么可以砍？","h":"先解决……一定保留……允许推翻……暂时不碰……"},{"id":"01.6","q":"怎么试玩能让你说“这次对了”？","h":"让我在……情况下试。我看到……就满意。出现……就算失败。"}]},{"title":"产品定位与中文名","desc":"决定吸引谁","rows":[{"id":"02.1","q":"你希望名字给人什么感觉？有什么词绝对不想用？","h":"像一本……或者一句……避开……可以先空着"},{"id":"02.2","q":"谁最容易爱上它？哪些玩家不必迁就？","h":"我最希望……喜欢。可以接受……不喜欢。"},{"id":"02.3","q":"只说一句话，为什么值得点开？","h":"你能……而且每次……"},{"id":"02.4","q":"哪种情绪最重要？发生冲突优先哪边？","h":"先让人……再让人……两者冲突时优先……"},{"id":"02.5","q":"参考作品具体学哪一刻？哪部分必须避开？","h":"喜欢……里的……因为……但我不想……"}]},{"title":"世界与叙事","desc":"让规则讲得通","rows":[{"id":"03.1","q":"玩家是谁？为什么驾船出海，为什么要钓？","h":"他为了……不得不……他最怕失去……"},{"id":"03.2","q":"为什么钓得动不可能的东西？有什么边界？","h":"只要……就能钓。唯独……不能，因为……"},{"id":"03.3","q":"海洋为什么反击？哪件事应该由玩家亲自发现？","h":"当我……海洋就……第一次只让人看见……"},{"id":"03.4","q":"故事靠什么表达？哪些信息留白？","h":"用场景……用角色说……绝不直接解释……"}]},{"title":"一局的节奏与新手体验","desc":"从出港到重开","rows":[{"id":"04.1","q":"从标题到第一次有趣的操作，玩家经历什么？","h":"开场先让玩家……学会……尽快看到……"},{"id":"04.2","q":"一次普通循环怎样开始、选择、兑现和结束？","h":"看到……选择……承担……得到……下一步……"},{"id":"04.3","q":"一局中探索、战斗、整备如何交替？","h":"我希望像……一样，有……的喘息，不想被……打断。"},{"id":"04.4","q":"新手哪些错误应被保护？哪些必须付代价？","h":"第一次……可以补救。学会后……应有代价。"},{"id":"04.5","q":"中盘怎样出现转折？终局考什么？","h":"中段突然……最后要证明玩家会……"}]},{"title":"未知钓鱼","desc":"决定为什么愿意再抛一次","rows":[{"id":"05.1","q":"鱼点怎么发现？抛之前能知道什么？","h":"可以知道……只能猜……绝不能提前露出……"},{"id":"05.2","q":"钓鱼是必须、可选还是冒险加码？","h":"如果我不钓……如果我额外冒险……"},{"id":"05.3","q":"抛、等、判断和收线各有什么技巧？","h":"我最想亲自控制……等待时能……高手靠……"},{"id":"05.4","q":"普通成功、完美和失误分别得到什么？","h":"普通……完美……失误……允许怎样挽回……"},{"id":"05.5","q":"为什么不能一直刷？钓过后地点怎样变化？","h":"稀缺来自……我愿意为了再钓一次放弃……"}]},{"title":"船、鱼线与战斗","desc":"决定每次输入的意义","rows":[{"id":"06.1","q":"船怎么启动、转向、停下？高手能利用什么？","h":"我希望像……转向要……允许靠……躲掉攻击。"},{"id":"06.2","q":"普通攻击怎样体现抛钩与回收？","h":"去程负责……回程负责……我想不想主动提前收……"},{"id":"06.3","q":"鱼线本身能和什么交互？","h":"线碰到敌人……碰到障碍……碰到攻击……"},{"id":"06.4","q":"牵引怎样区别于普通攻击和夺取？","h":"我会在……时牵引，因为……牵引后接……"},{"id":"06.5","q":"反钓该让人冒什么险？失败怎么让人看懂？","h":"我看到……会赌……失败时应该知道……"},{"id":"06.6","q":"敌人命中我、我命中它、击杀三者如何分辨？","h":"即使不看血条也知道……尤其要区分……"}]},{"title":"夺取与潮能","desc":"决定什么时候愿意花","rows":[{"id":"07.1","q":"什么行为让敌人露出破绽？玩家怎么发现？","h":"观察到……就有机会。高手还能主动制造……"},{"id":"07.2","q":"强钓期间我做什么？胜负在何时逆转？","h":"开始时……中途要判断……最后靠……翻盘。"},{"id":"07.3","q":"怎样得到潮能？哪次支出应该犹豫？","h":"主要靠……积累。现在花能……留到以后能……"},{"id":"07.4","q":"夺走后双方各发生什么？哪些旧攻击保留？","h":"敌人从此不能……但会……我立刻能……"},{"id":"07.5","q":"重复夺取、能力过多或满能量怎样处理？","h":"重复时希望……多能力冲突时……能量溢出时……"}]},{"title":"鱼篓与装备","desc":"决定物品各自的职责","rows":[{"id":"08.1","q":"鱼获和敌人核心怎样区分？","h":"鱼决定……核心决定……拿到时要怎么展示……"},{"id":"08.2","q":"带哪条鱼出战？什么时候换？","h":"面对……我会换成……因此操作变成……"},{"id":"08.3","q":"什么时候愿意吃鱼、卖鱼、放生或锻造？","h":"舍不得时因为……但碰到……我会消耗它。"},{"id":"08.4","q":"背包满了怎样减少烦躁又保留取舍？","h":"让我比较……允许回头……不要强制……"},{"id":"08.5","q":"常驻被动与猫爪主动分别改变什么？","h":"被动改变……主动留给……换主动时舍弃……"}]},{"title":"构筑与道具设计","desc":"决定两局操作为什么不同","rows":[{"id":"09.1","q":"一套构筑由什么起步，何时觉得成型？","h":"第一件让我想……下一件让我改成……成型时……"},{"id":"09.2","q":"理想的两套打法有哪些相反的操作？","h":"甲要经常……乙反而要……两者各怕……"},{"id":"09.3","q":"没凑齐时能否转型？如何避免照答案拿？","h":"半套时也能……遇到……可以转成……"},{"id":"09.4","q":"品质表示什么？低级物品什么时候比高级更值？","h":"我希望品质表达……遇到……我宁愿拿低级。"},{"id":"09.5","q":"多钩、复制与触发叠加时，哪些规则优先？","h":"必须保留……允许夸张到……不能无限……"},{"id":"09.6","q":"随机应该制造意外还是帮助成型？","h":"想找的东西可以靠……意外来自……最怕连续……"}]},{"title":"经济与交易","desc":"决定玩家放弃什么","rows":[{"id":"10.1","q":"什么时候应该缺钱，什么时候允许富裕？","h":"前期够买……中期要攒……后期仍舍不得……"},{"id":"10.2","q":"商店、宝藏、首领奖励、奇遇各应解决什么问题？","h":"缺……找商店。想……找宝藏。首领保证……奇遇赌……"},{"id":"10.3","q":"进店一眼要看懂什么？买、刷新和离开什么关系？","h":"我先看……没钱时……刷新失败后……空店应该……"},{"id":"10.4","q":"鲸契为什么诱人？什么情况会拒绝两边？","h":"左边牺牲……右边牺牲……即使很强也不签的情况……"},{"id":"10.5","q":"怎样防止某种资源变成无限提款机？","h":"鼓励聪明地赚……不允许反复……没资源时还可以……"}]},{"title":"房间与探索","desc":"决定为什么绕路","rows":[{"id":"11.1","q":"地图看起来应像怎样的一片海？","h":"我想像在……航行。找路时看……不要像……"},{"id":"11.2","q":"哪些房间值得必去？错过后能否回来？","h":"主路保证……绕路换来……离开前让我知道……"},{"id":"11.3","q":"海图、小地图和海面分别透露什么？","h":"常驻只看……展开后看……进门才知道……"},{"id":"11.4","q":"地形怎样改变战斗？随机生成有什么禁区？","h":"礁石能帮我……又会妨碍……绝不能堵住……"},{"id":"11.5","q":"六片海分别让玩家学会什么？","h":"先学……然后逼我……最后混合……哪一片可合并？"}]},{"title":"世界变化与秘密","desc":"决定拿走什么又失去什么","rows":[{"id":"12.1","q":"什么东西能被钓走？留着它有什么好处？","h":"钓走……得到……世界失去……不钓反而可以……"},{"id":"12.2","q":"雷云离开后，下一场怎样证明世界变了？","h":"当场看到……下一房遇到……后来付出……"},{"id":"12.3","q":"月亮被拿走后，哪些东西才会出现？","h":"月亮挂在……消失后看得见……同时再也不能……"},{"id":"12.4","q":"倒影是谁？什么时候成为帮助或威胁？","h":"它最开始……直到我……它才……"},{"id":"12.5","q":"秘密怎样被发现？结局怎样回应前面的选择？","h":"先给线索……如果同时改变……结局必须让我认出……"}]},{"title":"敌人、首领与难度","desc":"决定失败是否服气","rows":[{"id":"13.1","q":"普通敌人如何通过生物特征教会玩家应对？","h":"看到……的轮廓就猜到……最佳躲法是……"},{"id":"13.2","q":"同屏敌人如何配合？什么组合算不公平？","h":"一个负责……另一个……无论如何必须留……"},{"id":"13.3","q":"危险怎样预告、命中、结束？","h":"先听到……再看到……碰到……才扣血。结束后……"},{"id":"13.4","q":"首领如何介绍自己？战斗有什么独有的谜题？","h":"登场时……招牌动作……偷走……它会改用……"},{"id":"13.5","q":"难度逐渐增加靠什么？失败怎样补救？","h":"前期允许……后期要求……我不想靠……拖长战斗。"}]},{"title":"开局、成长与重玩","desc":"决定什么值得再来","rows":[{"id":"14.1","q":"开局要随机到什么程度？不同船长怎么选？","h":"默认开局每次……专门角色保证……不想随机到……"},{"id":"14.2","q":"一局内的力量，哪些会随死亡消失？","h":"死亡清空……保留……我希望玩家学会……"},{"id":"14.3","q":"哪些行为值得解锁新内容？","h":"通过……解锁……解锁前允许看到什么？"},{"id":"14.4","q":"图鉴如何保留神秘感又让玩家有追求？","h":"未知时只露……见过后……真正掌握后……"},{"id":"14.5","q":"重复挑战与死亡重来怎样减少疲劳？","h":"死后立刻……想复盘时……老玩家跳过……第十局还有……"}]},{"title":"视觉与界面","desc":"决定玩家第一眼看哪里","rows":[{"id":"15.1","q":"缩成一张小图，怎样认出是我们的游戏？","h":"主色……点睛色……轮廓……像……绝不出现……"},{"id":"15.2","q":"船、敌人、障碍、鱼点怎样区分？","h":"远看先靠……再靠动作……即使去掉颜色也能……"},{"id":"15.3","q":"鱼线、敌弹、友方效果和天气谁最醒目？","h":"最先要看清……可以淡掉……绝不能遮住……"},{"id":"15.4","q":"哪些信息常驻？哪些只在决策时出现？","h":"常驻……靠近才显示……按键展开……隐藏……"},{"id":"15.5","q":"文字、图标和引导怎样分工？","h":"第一次教……之后只留……绝不提前剧透……"}]},{"title":"声音、动作与舒适度","desc":"决定怎样传达情绪","rows":[{"id":"16.1","q":"海面安静时应该听见什么？战斗如何升级？","h":"出港听到……遇险加入……偷走天象后消失……"},{"id":"16.2","q":"哪几个声音闭眼也要分辨？","h":"一定区分……最怕……反复听到会烦的是……"},{"id":"16.3","q":"什么时候停顿、震动、推镜或保持安静？","h":"普通命中……大成功……危血……不舒服时能关……"},{"id":"16.4","q":"操作与无障碍需要照顾哪些人？","h":"优先设备……单手或低反应要求……必须能跳过……"}]},{"title":"发行与范围","desc":"决定一人工作室先做多大","rows":[{"id":"17.1","q":"第一份对外作品要证明什么？","h":"试玩必须有……正式版再有……这次删掉也没关系……"},{"id":"17.2","q":"一段无声实机视频如何让陌生人看懂？","h":"开头看见……中间亲手……末尾留下问题……"},{"id":"17.3","q":"准备卖给谁、怎么卖？有什么投入边界？","h":"愿意为……付钱。明确不做……未验证前不投入……"},{"id":"17.4","q":"什么条件下继续、缩小或暂停？","h":"看到……继续。若只有……就缩小。反复……则暂停。"},{"id":"17.5","q":"作品需要怎样支持你的生活？","h":"我愿意长期做……不愿被……绑住。可交给你……"}]},{"title":"本轮交接","desc":"把想法变成可执行修改","rows":[{"id":"18.1","q":"哪些必须先做？若两条冲突哪条赢？","h":"必做……其次……冲突时宁愿牺牲……也要……"},{"id":"18.2","q":"这次要我交付到哪一步？","h":"请先……可以自行决定……遇到……先给我选。"},{"id":"18.3","q":"哪些系统、旧存档或已有内容不能受影响？","h":"不能动……旧档要……可以临时关闭……"},{"id":"18.4","q":"希望我怎么验证，最后你亲自判断什么？","h":"请机器检查……让我亲手试……遇到……就回退。"},{"id":"18.5","q":"还有哪些想法不属于上面？","h":"哪怕只有一句“我讨厌……”也可以。"}]}], current=!!book[0].rows[0].a, $=id=>document.getElementById(id)
+const state=JSON.parse($('snapshot').textContent), notes=state.notes||{}
+let index=state.index||0, expanded=false, dirty=false
+const choices=['未指定','保留','必须改','删除','先试做','请你提方案','以后再说']
+function el(parent,tag,txt,cls){let n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;parent.appendChild(n);return n}
+function count(ch){return ch.rows.filter(r=>notes[r.id]).length}
+function update(){
+ let n=book.reduce((n,c)=>n+count(c),0)
+ $('progress').textContent='已记录 '+n+' 条想法　·　按需选填，空白不作新决定。离开前请保存副本。'
+ book.forEach((ch,i)=>{let b=$('chapters').children[i];b.textContent=String(i+1).padStart(2,'0')+'　'+ch.title+(count(ch)?' · '+count(ch):'');b.setAttribute('aria-current',!expanded&&i===index)})
+ $('msg').textContent=dirty?'尚未保存':''
+}
+function render(){
+ let p=$('page');p.replaceChildren()
+ book.forEach((ch,i)=>{
+ if(!expanded&&i!==index)return
+ el(p,'h1',String(i+1).padStart(2,'0')+'　'+ch.title)
+ el(p,'small',ch.desc)
+ if(i===0){
+ el(p,'aside','第一次只填 01.1、01.3、01.5。想象你正看一个朋友玩，写下他看见什么、为什么犹豫、你希望他怎么做。可以跳题，可以只写讨厌的地方。数值、公式和实现交给我。')
+ el(p,'p','写法示例　“我想让人舍不得把鱼卖掉。带着它能找到暗流，卖掉它刚好能修船。即使没钱也会想留一条。” 这只是示例。')
+ el(p,'p',current?'绿色为现行规则或已定方向，紫色为设想、未决项或待验证体验。下方填写你的决定，原有说明始终保留。':'这份表不预填现状。需要参照时，用另一份现状版查同一编号。两份任选一份填写即可。')
+ el(p,'small','只选处理方式也可以。写了想法但没选处理方式，会作为待讨论意见。需要落地时到第 18 章指定范围。')
+ }
+ if(i===17)el(p,'aside','把最重要的问题编号写在这里，说明本轮做到哪里。收到后我会先核对冲突和依赖，再按授权范围给出规则、参数、实现或测试。提案和待定项不会自动加入开发。')
+ if([4,7,8,10,11,12,13].includes(i))el(p,'aside','想加具体内容时，在相关题下每个对象另起一段。可以按“名字 → 怎么遇见 → 玩家做什么 → 得失 → 和其他规则的关系 → 怎样算好玩”写。')
+ ch.rows.forEach(({id,q,a,h})=>{
+ let card=el(p,'article'),head=el(card,'h2');el(head,'em',id+(['01.1','01.3','01.5'].includes(id)?' 先填':''));el(head,'span',q)
+ if(a){let k=a.indexOf('／'),tag=a.slice(0,k),ref=el(card,'div','',['现状','已定'].includes(tag)?'ref':'ref idea');el(ref,'b',tag);el(ref,'span',a.slice(k+1))}
+ let row=el(card,'label','我的想法'),sel=el(row,'select');sel.setAttribute('aria-label',id+' 处理方式')
+ choices.forEach(s=>el(sel,'option',s));let t=el(card,'textarea');t.placeholder=h;t.setAttribute('aria-label',id+' '+q)
+ let old=notes[id]||{};sel.value=old.action||choices[0];t.value=old.body||''
+ let print=el(card,'div','','paper')
+ function sync(){print.textContent=sel.value+'\n'+t.value}
+ sync()
+ t.oninput=sel.onchange=()=>{if(t.value.trim()||sel.selectedIndex)notes[id]={action:sel.value,body:t.value};else delete notes[id];dirty=true;sync();update()}
+ })
+ })
+ $('prev').disabled=expanded||!index;$('next').disabled=expanded||index===book.length-1
+ $('all').textContent=expanded?'返回分章填写':'展开全部 / 打印预览';$('jump').selectedIndex=expanded?-1:index;update()
+}
+function go(i){index=i;expanded=false;render();window.scrollTo(0,0)}
+book.forEach((c,i)=>{el($('chapters'),'button',c.title).onclick=()=>go(i);el($('jump'),'option',(i+1)+'　'+c.title)})
+$('jump').onchange=e=>go(e.target.selectedIndex);$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1)
+$('all').onclick=()=>{expanded=!expanded;render();window.scrollTo(0,0)}
+function download(content,ext){
+ const a=el(document.body,'a'),url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:ext==='html'?'text/html;charset=utf-8':'text/plain;charset=utf-8'}))
+ a.href=url;a.download='Hook-'+(ext==='html'?'空白版-续填':'策略交接')+'-'+Date.now()+'.'+ext;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+function backup(){
+ let root=document.documentElement.cloneNode(true)
+ for(const id of ['chapters','jump','page','progress','msg'])root.querySelector('#'+id).replaceChildren()
+ root.querySelector('#snapshot').textContent=JSON.stringify({notes,index}).replace(/</g,'\\u003c')
+ return '<!doctype html>\n'+root.outerHTML
+}
+function report(){
+ let s=['Hook the Impossible　策略交接　·　基线 f03d414','仅含填写项。空白维持原状，未指定处理方式的意见先讨论。']
+ book.forEach(c=>{if(count(c)){s.push('\n【'+c.title+'】');for(let {id,q} of c.rows){let v=notes[id];if(v)s.push('\n'+id+' '+q+'　〔'+v.action+'〕',v.body.trim())}}})
+ return s.join('\n')
+}
+$('save').onclick=()=>{download(backup(),'html');dirty=false;$('msg').textContent='请确认副本已下载'}
+$('send').onclick=()=>{if(!Object.keys(notes).length)return alert('先填一条想法或选择一种处理方式。');download(report(),'txt')}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
+render()
+</script></html>
