@@ -7,7 +7,7 @@ WASD 航行，左键抛钩，右键牵引、夺取或反钓。E 交互，F 换�
 **调试版按 F2 进入策划试航，F3 运行或暂停，F4 回到原游戏，F5 按实验参数重开。** 试航内再次按 F2 收放面板。方案页保存 A/B/C，右下角双击确认恢复初始参数。
 
 - [策划编辑器说明与实验配方](docs/DESIGNER.md)
-- [以撒的机制分析、学习练习与项目实验](docs/ISAAC_STRATEGY.md)
+- [以撒数值与构筑研究](docs/ISAAC_STRATEGY.md) · [118 件道具拆解](docs/ISAAC_CASES.md) · [717 件底表](docs/ISAAC_ITEMS.csv) · [离线研究台](docs/ISAAC_INDEX.html)
 - [开发进度](docs/PROGRESS.md)
 - [设计文档](docs/GDD.md)
 - [回归测试](docs/TEST_PLAN.md)
