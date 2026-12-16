@@ -1,0 +1,463 @@
+extends "base.gd"
+func spawn(i,x):
+	var e={i=i,p=x,h=LIFE[i],r=34 if i>=11 else (17 if i>=8 else 11),t=1.6+rng.randf(),mark=p,n=0,open=0.0,lost=-1,flash=0.0,v=Vector2.ZERO,bleed=0.0,ice=0.0,wounded=false,born=.46,stun=0.0,resist=0.0,guard=0.0,pressure=0,partial=0.0}
+	e.p=slide_reef(x,e.r)
+	if e.p.distance_to(p)<78:
+		e.p=slide_reef(CENTER*2-e.p,e.r)
+		if e.p.distance_to(p)<78: e.p=slide_reef(Vector2(530 if p.x<320 else 90,160),e.r)
+	enemies.append(e)
+	fx(e.p,"spawn",e.r+6,.46)
+	return e
+func hurt(src,n=1,origin=Vector2.INF):
+	if inv>0 or god or hp<=0: return
+	if 2 in cores and shield<=0:
+		shield=12-3*bonus_rank(2)
+		inv=.65
+		play("block")
+		say("甲壳格挡 · 未扣血",.9)
+		return
+	if has(57): hazards=hazards.filter(func(b):return b.k!="shot")
+	hp=maxi(0,hp-n)
+	cause=src
+	damage_time=1.6
+	damage_log.push_front("%s  −%d   %02d:%02d"%[src,n,int(time/60),int(time)%60])
+	if damage_log.size()>3: damage_log.pop_back()
+	damage_amt=n
+	damage_dir=p.direction_to(origin) if origin!=Vector2.INF else Vector2.ZERO
+	vel-=damage_dir*87
+	freeze=.068
+	fx(p,"wound",32,.38)
+	inv=1
+	shake=.24
+	cancel()
+	play("hurt")
+	fx(p,"red",26)
+	if hp<=0:
+		if has(17):
+			bag.erase(17)
+			hp=2
+		else:
+			mode="sink"
+			age=0
+			play("fail")
+func hit(e,n,kick=Vector2.ZERO):
+	if e.h<=0: return
+	if e==target and e.i<11: n=minf(n,maxi(0,e.h-1))
+	if n<=0: return
+	if has(54) and e.lost>=0: n*=2
+	if has(46) and e.bleed>0: n+=5
+	if e.i in [3,11] and e.lost!=2: n*=.68
+	n=maxi(1,roundi(n))
+	# 每失去约一成生命，首领短暂收拢潮盾。小数累加，保留高频伤害。
+	if e.i>=11:
+		if e.guard>0:
+			e.partial+=n*.105*(1+has(53))
+			n=floori(e.partial)
+			e.partial-=n
+			if n==0: return
+		else:
+			e.pressure+=n
+			if e.pressure>=LIFE[e.i]*.11:
+				e.pressure=0
+				e.guard=1.48 if e.i==12 else 1.16
+				if e.lost<0: e.open=maxf(e.open,e.guard)
+				e.t=minf(e.t,.97)
+				fx(e.p,"foam",46,.36)
+				play("block")
+	e.h-=n
+	# 火力超过敌人前摇时也允许从残血目标夺取；不强制锁血。
+	if e.lost<0 and e.i<11 and parts_for(e.i) and not e.wounded and e.h>0 and e.h<=e.get("max_hp",LIFE[e.i])*.5:
+		e.wounded=true
+		e.open=maxf(e.open,3.25)
+		play("open")
+	# 第一条电鳗留出完整教学窗口
+	if index==1 and zone==0 and (age<6 or target==e) and e.i==2 and e.lost<0: e.h=maxi(1,e.h)
+	e.flash=.09
+	e.v+=kick*(.13 if e.i>=11 else 1.0)
+	peak=maxi(peak,n)
+	fx(e.p,"num",n,.46,str(n))
+	if e.h<=0:
+		if e.has("species"): discover(enemy_name(e))
+		else: on_kill(e.i)
+		if has(29) and e.lost>=0: field(e.p,"sinkhole",62,2.4)
+		killed+=1
+		if e.i>=11: bosses+=1
+		if e.i==7 and e.lost<0:
+			for a in [-1,1]:
+				var small=spawn(0,e.p+Vector2(12*a,0))
+				small.h=6
+				small.r=7
+		if has(14) and bonus<1 and rng.randf()<.2: gold+=1; bonus+=1
+		fx(e.p,"star",e.r*2,.39)
+		fx(e.p,"foam",e.r*1.4,.24)
+		if e.i>=8: shake=.22; freeze=.065
+		play("bossdown" if e.i>=11 else "kill")
+		enemies.erase(e)
+		if has(58) and not blasted:
+			blasted=true
+			blast(e.p,48,11,"foam")
+			blasted=false
+func blast(x,r,n,k):
+	fx(x,k,r)
+	play(k)
+	for e in enemies.duplicate():
+		if x.distance_to(e.p)<r+e.r: hit(e,n)
+func field(x,k,r,t,v=Vector2.ZERO,source=""):
+	if not source and k=="shot": source="飞弹"
+	if k=="ink":
+		for old in hazards.duplicate():
+			if old.k=="ink" and old.p.distance_to(x)<r*.72: hazards.erase(old)
+		var pools=hazards.filter(func(a):return a.k=="ink")
+		if pools.size()>=3: hazards.erase(pools[0])
+	if k in ["storm","smash"]:
+		t=maxf(.95,t)
+		play("charge" if k=="storm" else "crack")
+	if hazards.size()<120: hazards.append({p=x,k=k,r=r,t=t,v=v,life=t,source=source})
+# 次级钩只结算直接伤害，不触发新一代
+func hook(x,a,minor=false,main=false,reach=78):
+	if hooks.size()<36:
+		hooks.append({p=x,a=a,left=reach if minor else reach_px(),back=false,seen=[],minor=minor,main=main,tick=0.0,wait=0.0,bounce=false,id=shots,bait=lure(),charged=feast>0,reverse=reverse_cast(),bright=bonus_casts>0})
+func cast(a,repeat=false):
+	if not repeat:
+		if cd>0 or target or hooks.filter(func(h):return h.main).size()>=3: return
+		cd=1.0/speed()
+		shots+=1
+		var fish=lure()
+		if shots%5==0 and has(44): hook(bounds(p+a*185),-a)
+		if shots%6==0 and has(49) or fish==15 and build_stage(15)==3 and vel.length()<15 and shots%4==0:
+			for j in 8: hook(p,a.rotated(j*TAU/8),true,false,125)
+		if has(45) and vel.length()>82 and shots%4==0 or fish==14 and reverse_cast() and build_stage(14)==3:
+			for side in [-1,1]: hook(p,a.rotated(side*.27))
+		if has(59) and energy==0: hook(p+a.orthogonal()*24,a)
+		if has(61) and shots%2==0: field(p,"echo",0,.17,a)
+		if fish==8 and vel.length()>48 and shots%(2 if paired(8) else 3)==0:
+			hook(p+a.orthogonal()*30,a)
+			if build_stage(8)==3: hook(p-a.orthogonal()*30,a)
+		if fish==15 and vel.length()<15 and shots%(2 if paired(15) else 3)==0: hook(bounds(p+a*180),-a)
+		if build_stage(fish)==3 and shots%3==0:
+			if fish==0:
+				for angle in [-.38,.38]: hook(p,a.rotated(angle))
+			if fish==6: hook(bounds(p+a*218),-a)
+		if has(31) and vel.length()>=96 and shots%3==0:
+			hook(bounds(p-vel.normalized()*32),a)
+		if fish==0 and (shots%2==0 or paired(fish)):
+			for side in [-1,1]: hook(p,a.rotated(.24*side),true,false,154)
+		if fish==6 and (shots%2==0 or paired(fish)):
+			hook(bounds(p+a.orthogonal()*31),a.rotated(-.13))
+		if has(28) and shots%3==0:
+			var other=bounds(p+a*220)
+			hook(other,-a)
+			fx(other,"star",20)
+		if companion and shots%3==0:
+			var ghost=shadow_pos()
+			hook(ghost,ghost.direction_to(p+a*146))
+			fx(ghost,"foam",17)
+		if eddies>0:
+			field(bounds(p+a*112),"pull",86,2.1)
+			eddies-=1
+		vel-=a*32
+		recoil=.14
+		if has(8) and rng.randf()<.3: field(p,"echo",0,.2,a)
+	var count=1+has(0)+2*has(1)
+	for j in count: hook(p,a.rotated((j-(count-1)*.5)*.24),false,j==0 and not repeat)
+	if 9 in cores:
+		for j in 1+bonus_rank(9): hook(p+a.orthogonal()*(20-j*16),a.rotated(-.08+j*.09))
+	if has(19) and rng.randf()<.4: hook(p-a.orthogonal()*20,a.rotated(.09))
+	if not repeat and feast>0 and not inlet: feast-=1
+	if not repeat and bonus_casts>0: bonus_casts-=1
+	play("cast")
+	play("whizz")
+func reel(h):
+	h.back=true
+	h.wait=.086 if not h.minor else 0.0
+	h.seen.clear()
+	fx(h.p,"foam")
+	if h.minor: return
+	if h.main:
+		play("foam")
+		if h.bright: blast(h.p,32,4,"zap")
+		match h.bait:
+			11:
+				if h.id%3==0:
+					blast(h.p,70 if paired(11) else 35,19,"boom")
+					if build_stage(11)==3: blast(h.p-h.a*60,48,14,"boom")
+			2:
+				if h.id%3==0:
+					fx(h.p,"star",76,.45)
+					for foe in enemies:
+						if foe.lost<0 and foe.i<11 and parts_for(foe.i) and h.p.distance_to(foe.p)<76:
+							foe.open=maxf(foe.open,1.8)
+					if paired(2): blast(h.p,76,5,"zap")
+			3:
+				if h.id%3==0: field(h.p,"sinkhole",46,1.2 if paired(3) else .6)
+			4:
+				if h.id%(2 if paired(4) else 3)==0: blast(h.p,54,11,"bolt")
+			5:
+				if h.id%3==0: field(h.p,"pull",105 if paired(5) else 68,1.15)
+	if h.main and 10 in cores and h.id%4==0:
+		for side in [-1,1]:
+			for k in 1+bonus_rank(10): hook(h.p,h.a.rotated(side*(1.3+k*.42)),true)
+	if 3 in cores and h.main: field(h.p,"ink",38+10*bonus_rank(3),1.45)
+	if 5 in cores and h.main:
+		h.wait=.22
+		blast(h.p,45,6+5*bonus_rank(5),"zap")
+	if 6 in cores and h.main:
+		for e in enemies:
+			if e.p.distance_to(h.p)<49: e.v=e.p.direction_to(p)*340*(1+has(21))
+		blast(h.p,40,9+8*has(21)+6*bonus_rank(6),"claw")
+	if h.main:
+		if has(27) and h.id%4==0:
+			field(h.p,"sinkhole",60,1.2)
+			play("pull")
+		if 7 in cores and h.id%(5-has(12))==0: field(h.p,"pull",90+18*bonus_rank(7),3); play("pull")
+		if 8 in cores and h.id%(3-has(12))==0: blast(h.p,65,21+9*has(10)+10*bonus_rank(8),"bolt")
+		if has(9) and h.id%4==0: blast(h.p,52,16,"boom")
+func move_hooks(dt):
+	for h in hooks.duplicate():
+		h.tick-=dt
+		h.wait-=dt
+		if h.wait>0:
+			if h.get("latched",{}) in enemies:
+				h.p=h.latched.p
+			continue
+		var old=h.p
+		var done=false
+		if h.back:
+			if h.main and (has(26) or has(52) and h.id%3==0 or h.bait==9 and build_stage(9)==3 or h.bait==13 and h.id%(2 if paired(13) else 4)==0 or h.bait==3 and build_stage(3)==3) and not h.get("intercepted",false):
+				for bolt in hazards:
+					if bolt.k=="shot" and near(bolt.p,p,h.p)<bolt.r+4:
+						h.intercepted=true
+						hazards.erase(bolt)
+						blast(bolt.p,47,14,"bolt")
+						break
+			var step=810*(1+.4*has(3)+.3*has(38))*dt
+			done=p.distance_to(old)<=step
+			h.a=old.direction_to(p).rotated(.47*has(22) if not done else 0)
+			h.p=p if done else old+h.a*step
+		else:
+			h.p+=h.a*610*(1+.25*has(37))*dt
+			h.left-=610*(1+.25*has(37))*dt
+			for rock in reefs:
+				if rock.get("kind",0)==1 and near(rock.p,old,h.p)<rock.r+2:
+					h.p=old
+					reel(h)
+					break
+			if h.back: continue
+		for e in enemies.duplicate():
+			if has(7) and h.p.distance_to(e.p)<58: e.p=e.p.move_toward(h.p,42*dt)
+			if e.born>.28: continue
+			if not h.minor and 0 in cores and h.tick<=0 and near(e.p,p,h.p)<e.r+3:
+				hit(e,1+has(10)+bonus_rank(0))
+				fx(e.p,"zap")
+			if e==target and e.h<=8 and e.i<11: continue
+			if e.h<=0 or e in h.seen or near(e.p,old,h.p)>e.r+4+3*has(6): continue
+			h.seen.append(e)
+			var crit=rng.randf()<critical(h.back)
+			var dmg=back_power() if h.back else power()
+			if h.reverse and has(48): dmg+=6
+			if h.charged and h.main: dmg+=5
+			if h.back and h.bait==1 and paired(1): dmg+=3
+			if h.main and h.bait==9 and h.back and h.p.distance_to(p)<110: dmg+=10 if paired(9) else 6
+			if h.main and h.bait==10 and h.back:
+				e.ice=1.45 if paired(10) else .65
+				if build_stage(10)==3: blast(e.p,45,7,"foam")
+			if h.main and h.bait==12 and h.p.distance_to(p)>130:
+				dmg+=11 if paired(12) else 7
+				if build_stage(12)==3: crit=true
+			if h.main and h.bait==13 and h.back and build_stage(13)==3 and h.id%2==0: blast(e.p,40,9,"bolt")
+			if h.main and h.back and build_stage(h.bait)==3:
+				match h.bait:
+					1: dmg+=7
+					2,4,5:
+						if not h.get("burst",false) and (h.bait!=2 or h.id%3==0):
+							h.burst=true
+							blast(h.p,74,15,"red" if h.bait==5 else "bolt")
+			if h.main and h.back and hit_pause<=0:
+				hit_pause=.24
+				freeze=maxf(freeze,.017)
+				shake=maxf(shake,.065)
+				fx(h.p,"snap",16,.18)
+			hit(e,dmg*(1.5 if crit else 1)*(.5 if h.minor else 1),h.a*70*(1+has(6)))
+			if h.back and e.h<=0 and has(56) and not paw_bonus:
+				paw_bonus=true
+				cat=mini(paw_limit(),cat+1)
+			if not h.minor:
+				fx(e.p,"cut" if h.back else "foam",18 if h.back else 11,.17)
+				if h.back and e.i<8: e.v+=e.p.direction_to(p)*92
+			play("crit" if crit else ("slice" if h.back else "hit"))
+			if crit: freeze=maxf(freeze,.035); shake=maxf(shake,.12)
+			if (1 in cores or h.back and h.bait==1) and e.bleed<=0: e.bleed=1.1
+			if not h.back and not h.minor:
+				if 4 in cores:
+					for j in 2+bonus_rank(4): hook(h.p,h.a.rotated(-.8+1.6*j/(1+bonus_rank(4))),true)
+				if has(5) and not h.bounce and enemies.size()>1:
+					h.bounce=true
+					h.a=h.p.direction_to(enemies.back().p if enemies.back()!=e else enemies.front().p)
+					h.left=120
+				else:
+					h.left=0
+					if e.h>0: h.latched=e
+		if h.tick<=0: h.tick=.24
+		if not h.back and (h.left<=0 or bounds(h.p)!=h.p): reel(h)
+		if done:
+			hooks.erase(h)
+			fx(p,"foam",7)
+			if h.main: play("return")
+func cancel():
+	if target:
+		target={}
+		say("断线了 · 潮能保留",1)
+		play("miss")
+func choose(m):
+	var best={}
+	var dist=48
+	for e in enemies+wonders+drops:
+		var d=e.p.distance_to(m)
+		if d<dist:
+			best=e
+			dist=d
+	return best
+func part(e,m):
+	if e.has("core"): return e.core
+	if not e.has("i") or e.lost>=0 or not parts_for(e.i): return -1
+	if e.i<8 and e.open<=0: return -1
+	var a=parts_for(e.i)
+	return a[clampi(int((m.x-e.p.x+36)*a.size()/72),0,a.size()-1)]
+func cost(i,e={}):
+	if i>=0 and e.has("i"):
+		if e.i>=11 or i in cores or lure()>=0 and PAIRS[lure()]==i: return 1
+		return 1+int(cores.size()>=3)+int(cores.size()>=6)
+	return 0 if i<0 else (3 if i==9 else (2 if i>=7 else 1))
+func reason(e,i):
+	if i<0 and e.get("resist",0)>0: return "牵引冷却 %.1f 秒"%e.resist
+	if e.has("i") and e.i>=8 and e.lost>=0: return "已失能 · 无法牵引"
+	if p.distance_to(e.p)>238: return "距离太远，靠近目标"
+	if i==9 and not key and not has(24): return "先驶向两处星点"
+	if i>=0 and e.has("i") and e.open<=0 and e!=target: return "等招式结束后收钓"
+	if cap()<cost(i,e)*100 and e.has("i"): return "上限不足 · 换对应活饵后只需两格"
+	if energy<cost(i,e)*100: return "潮能不足 %d / %d 格"%[cells(energy),cost(i,e)*2]
+	return ""
+var line_id=-1
+var duration=1.0
+var tug=0.0
+func lock_on(m):
+	if shoal or inlet: return
+	if not target and counter_at(m): return
+	var e=choose(m)
+	if not e:
+		say("瞄准白钩牵引，金钩亮起时按住夺取",1.4); return
+	if target: return
+	if tug>0: say("收线中",.35); return
+	var i=part(e,m)
+	if i<0:
+		if e.get("resist",0)>0: say(reason(e,i),.7); return
+		if p.distance_to(e.p)>238: say("超出牵引范围"); return
+		if e.has("i") and e.i>=8: say("已夺取过"); return
+		dragged=e
+		pull_from=e.p
+		tug=.48
+		if e.has("i"):
+			e.stun=.64
+			e.resist=2.6
+			e.v=Vector2.ZERO
+			e.t=maxf(.85,e.t)
+			say("免费牵引 · 打断蓄力，趁僵直回钩",1.1)
+			if has(30): blast(e.p,65,10,"boom")
+		else: say("免费牵引 · 拉近物品",1)
+		play("haul")
+		fx(e.p,"foam")
+		return
+	var why=reason(e,i)
+	if why: say(why,1.2); play("miss"); return
+	target=e
+	slow=.32
+	line_id=i
+	progress=0
+	duration=(1.45 if i in [7,8,9] else .83)*(1-.3*has(20))
+	play("lock")
+func release_line():
+	if not target: return
+	if progress<.91 or reason(target,line_id) or not (target in enemies or target in wonders):
+		cancel()
+		return
+	energy-=100*cost(line_id,target)
+	stolen_time=1.3
+	gain_time=2.6
+	gain_text="夺取 −%d 格  ·  剩余 %d 格"%[2*cost(line_id,target),cells(energy)]
+	stolen+=1
+	on_steal(line_id)
+	if has(60): hp=mini(6,hp+1)
+	if target.has("i"):
+		target.lost=line_id
+		target.guard=0
+		target.pressure=0
+		target.open=0
+		target.stun=.82
+		if target.i==2 and index==1 and zone==0: target.h=maxi(18,target.h)
+		target.v=Vector2.ZERO
+	else:
+		scar=1.35
+		wonders.erase(target)
+	if line_id==8 and not target.has("i"): sky|=1
+	if line_id==9: sky|=2
+	if line_id==8: hazards=hazards.filter(func(h):return h.k!="storm")
+	if line_id==7: hazards=hazards.filter(func(h):return h.k!="whirl")
+	if line_id==9: dark=true
+	fx(target.p,"loot",line_id,.45)
+	target={}
+	play("steal")
+	shake=.28
+	freeze=.075
+	acquire(line_id)
+func fishing(dt):
+	tug-=dt
+	if dragged:
+		if tug<=.16 or not (dragged in enemies or dragged in drops):
+			dragged={}
+		else:
+			var q=clampf((.48-tug)/.32,0,1)
+			var stop=37 if dragged.has("i") else 0
+			var dest=pull_from.move_toward(p,minf(105*(1+has(21)),maxf(0,p.distance_to(pull_from)-stop)))
+			dragged.p=slide_reef(pull_from.lerp(dest,1-pow(1-q,3)),dragged.get("r",4))
+	if target:
+		if target.has("i"): target.open=maxf(.1,target.open)
+		if not (target in enemies or target in wonders) or reason(target,line_id): cancel(); return
+		progress+=dt/duration
+		if progress>1.0+1.5/duration: cancel(); return
+		if progress>=1 and progress-dt/duration<1: play("ready")
+		if config["自动收竿"] and progress>=1: release_line()
+	move_hooks(dt)
+func on_kill(_id):
+	pass
+func on_steal(_id):
+	pass
+func counter_at(x):
+	if not counter: return false
+	var found=hazards.filter(func(h):return h.k in ["storm","smash"] and x.distance_to(h.p)<=h.r+8 and p.distance_to(h.p)<=238)
+	found.sort_custom(func(a,b):return (a.t<=.52 if (a.t<=.52)!=(b.t<=.52) else x.distance_to(a.p)<x.distance_to(b.p)))
+	for h in found:
+		if h.t>.52:
+			say("等金色倒钩合拢再按右键",.5)
+			return true
+		hazards.erase(h)
+		counter-=1
+		counter_hits+=1
+		inv=maxf(inv,.85)
+		hazards=hazards.filter(func(b):return b.k!="shot" or b.p.distance_to(p)>88)
+		fx(h.p,"salvage",8 if h.k=="storm" else 6,.42)
+		fx(p,"foam",88,.22)
+		play("steal")
+		for e in enemies.duplicate():
+			if e.i>=11 or e.p.distance_to(h.p)<110:
+				e.guard=0
+				e.pressure=0
+				hit(e,85+zone*12)
+				e.guard=0
+				e.pressure=0
+				fx(e.p,"bolt",33,.27)
+		say("反钓  ·  破盾、消弹、护身",1)
+		freeze=.065
+		return true
+	return false
+func discover(_s):
+	pass
