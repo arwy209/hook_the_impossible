@@ -47,7 +47,7 @@ func archipelago():
 	# 部分相邻舱格打通回环
 	for i in range(1,10):
 		for j in range(i+1,10):
-			if MAP[i].distance_to(MAP[j])==1 and j not in LINKS[i] and rng.randf()<.65: connect_rooms(i,j)
+			if MAP[i].distance_to(MAP[j])==1 and j not in LINKS[i] and rng.randf()<tune["loop"]: connect_rooms(i,j)
 func connect_rooms(i,j):
 	LINKS[i].append(j)
 	LINKS[j].append(i)
@@ -87,6 +87,7 @@ var resolution=720
 var fullscreen=false
 var save_ok=true
 func save_game():
+	if lab!=null: return
 	var f=ConfigFile.new()
 	f.set_value("sea","profile",profile)
 	f.set_value("sea","settings",config)
@@ -121,14 +122,15 @@ func discover(s):
 	if debug_run: return
 	if s not in profile.seen: profile.seen.append(s); fresh.append(s)
 func begin(sd=0):
+	if lab!=null: lab.clear_events()
 	run_seed=sd if sd else randi()
 	rng.seed=run_seed
 	migration=posmod(run_seed,8)
 	strain=posmod(run_seed*37+17,64)
 	delta_text=""
 	hp=6
-	gold=0
-	energy=100
+	gold=tune["cash"]
+	energy=tune["start"]*50
 	cat=0
 	winning_lure=-1
 	paw_debt=0
@@ -141,7 +143,7 @@ func begin(sd=0):
 	counter_hits=0
 	paw_time=0
 	med=0
-	debug_run=false
+	debug_run=lab!=null
 	opened=[]
 	basket=[]
 	equipped=-1
@@ -170,6 +172,7 @@ func begin(sd=0):
 	pledged=0
 	fresh=[]
 	outfit()
+	energy=mini(energy,cap())
 	region(0)
 	if not profile.tutorial: mode="help"
 const BIOMES=["碎壳滩","灯火汊","猎潮沟"]
@@ -193,7 +196,7 @@ func region(z):
 	zone=z
 	sold=0
 	key=false
-	fishing_rights=2
+	fishing_rights=tune["rights"]
 	intro=0
 	biome=[posmod(run_seed,3),1,2,1,0,2][zone]
 	barbs=available("market")
@@ -202,7 +205,7 @@ func region(z):
 	rooms=[]
 	var kinds=["鲸契","海战","宝藏","精英","海战","商店","奇遇","海战","精英","海战","海战","首领","秘境"]
 	for j in [2,5,8]:
-		if rng.randf()<.5:
+		if rng.randf()<tune["swap"]:
 			var tmp=kinds[j]
 			kinds[j]=kinds[j+1]
 			kinds[j+1]=tmp
@@ -213,10 +216,11 @@ func region(z):
 		elif i==7 and zone in [0,2,4]: w=8 if not zone else 7
 		if zone in [1,3,5] and i==10 and not sky&2: w=9
 		if sky&1 and w==8: w=7
-		rooms.append({kind=kinds[i],clear=false,used=false,visited=false,goods=[],roll=2,layout=rng.randi_range(0,3),event=rng.randi_range(0,2),water=[],stars=[],spots=[],drops=[],w=w})
+		rooms.append({kind=kinds[i],clear=false,used=false,visited=false,goods=[],roll=tune["roll"],layout=rng.randi_range(0,3),event=rng.randi_range(0,2),water=[],stars=[],spots=[],drops=[],w=w})
 	enter(1,Vector2(117,180),true)
 	start_scene(false)
 func source_pool(kind):
+	if kind in pool_override: return pool_override[kind]
 	match kind:
 		"商店": return [2,3,6,7,11,13,14,15,18,20,22,25,30]+range(32,44)
 		"首领": return [1,8,12,16,17,19,24,29,31,49,53,54]
@@ -233,10 +237,10 @@ func offer(n,exclude=[]):
 		if i==10 and not (0 in cores or 8 in cores): continue
 		if i==12 and not (7 in cores or 8 in cores): continue
 		if GRADES[i]==4 and zone<2: continue
-		for j in [5,9,6,3,1][GRADES[i]]*(1+has(13) if GRADES[i]>=3 else 1): pool.append(i)
+		for j in weights[GRADES[i]]*(1+has(13) if GRADES[i]>=3 else 1): pool.append(i)
 	while pool and chosen.size()<n:
 		var pick=pool[rng.randi_range(0,pool.size()-1)]
-		if chosen.is_empty() and lure()>=0 and room.kind=="宝藏" and rng.randf()<.4:
+		if chosen.is_empty() and lure()>=0 and room.kind=="宝藏" and rng.randf()<tune["matchrate"]:
 			var fits=pool.filter(func(id):return id in KITS[lure()])
 			if fits: pick=fits[rng.randi_range(0,fits.size()-1)]
 		chosen.append(pick)
@@ -272,7 +276,7 @@ func enter(i,landing=Vector2(117,180),fish_first=false):
 	gain_time=0
 	stolen_time=0
 	recoil=0
-	generate_reefs(run_seed+zone*173+i*7919,(2 if i==11 else (3+room.layout%2)) if room.kind in ["海战","精英","首领"] and i!=1 else 0)
+	generate_reefs(run_seed+zone*173+i*7919,(tune["bossrock"] if i==11 else (tune["rocks"]+room.layout%2)) if room.kind in ["海战","精英","首领"] and i!=1 else 0)
 	reefs=reefs.filter(func(r):
 		for d in WIND:
 			if r.p.distance_to(gate(d)+d*-38)<r.r+45: return false
@@ -299,7 +303,7 @@ func enter(i,landing=Vector2(117,180),fish_first=false):
 	room.placed=true
 	match room.kind:
 		"海战","精英","首领":
-			waves=0 if i==11 or i==1 and zone==0 else (1+int(zone>=2)+int(zone==5))
+			waves=0 if i==11 or i==1 and zone==0 else (extra_waves[zone])
 			if fish_first and i==1 and not zone:
 				inlet=true
 				prepare_fish()
@@ -319,28 +323,28 @@ func enter(i,landing=Vector2(117,180),fish_first=false):
 			if room.kind=="奇遇": drops.append({p=CENTER,event=true})
 	arrange()
 	if room.clear: expose()
-	if room.kind=="商店" and basket and not sold: say("B 卖鱼 · 限一尾",1.7)
+	if room.kind=="商店" and basket and not sold: say("B 卖鱼 · 限 %d 尾"%tune["sales"],1.7)
 	if room.kind=="奇遇": say(EVENTS[room.event]+" · E 查看，驶出海峡离开",5)
 	
 func wave():
 	if index==11:
 		spawn(LORDS[zone],Vector2(451,168))
 		start_scene(true)
-		if abyss_run: enemies[0].open=3.5
+		if abyss_run: enemies[0].open=tune["portal"]
 	elif index==1 and zone==0:
 		var first=spawn(2,Vector2(273,180))
 		first.t=1.15
 		if noisy: spawn(1,Vector2(474,125))
 		say("守门电鳗 · 躲开电击，亮金钩时按住右键夺取",5)
 	else:
-		if room.kind=="精英" and waves==1+int(zone>=2)+int(zone==5):
+		if room.kind=="精英" and waves==extra_waves[zone]:
 			var chief=[9,8,10][biome]
 			if chief==10 and migrant(4)!=4: chief=8
 			if chief==9 and migrant(3)!=3: chief=8
 			if chief==10 and not (available("deep") and available("ink")): chief=9
 			spawn(chief,Vector2(440,172))
 			if charter==1: spawn(8 if chief!=8 else 9,Vector2(199,111))
-		for j in 3+int(zone>=1)+int(index>6)+int(zone>=4):
+		for j in tune["count"]+int(zone>=1)+int(index>6)+int(zone>=4):
 			var x=Vector2(320,176)+Vector2.from_angle(j*2.27+time)*119
 			match room.layout:
 				1: x=Vector2(490,65+52*j)
@@ -361,7 +365,7 @@ func wave():
 				foe.species=species
 				foe.h=roundi(foe.h*(1+.07*zone))
 				foe.t+=.38*j
-			foe.h=roundi(foe.h*([.91,1.22,1.58,2.05,2.51,3.0][zone]+index*.035))
+			foe.h=roundi(foe.h*(zone_hp[zone]+index*tune["slope"]))
 			foe.max_hp=foe.h
 func cleared():
 	if room.clear: return
@@ -369,7 +373,7 @@ func cleared():
 	catch_id=-1
 	if waves>0:
 		if next_wave==0:
-			next_wave=time+.72
+			next_wave=time+tune["pause"]
 			say("下一波正在靠近 · 剩余 %d 波"%waves,.7)
 		if time<next_wave: return
 		next_wave=0
@@ -377,6 +381,7 @@ func cleared():
 		wave()
 		return
 	room.clear=true
+	if lab: lab.trigger(4)
 	expose()
 	if index==11 and zone in [0,5]: unlock("crown" if zone else "deep")
 	hazards.clear()
@@ -387,11 +392,11 @@ func cleared():
 	energy=mini(cap(),energy+charge_gain(room.kind))
 	gain_time=3.4
 	gain_text="清场 +%d 格  ·  %d/%d"%[cells(energy-before),cells(energy),cells(cap())]
-	var coins=2 if index==11 else (1 if elite or index in [4,10] else 0)
+	var coins=tune["kingcoin"] if index==11 else (tune["elitecoin"] if elite else tune["coin"] if index in [4,10] else 0)
 	if charter==2 and room.kind=="海战": coins=0
 	for j in coins: drops.append({p=bounds(p+Vector2.from_angle(j*2.4)*rng.randf_range(10,61)),coin=true})
 	if (has(18) and rng.randf()<.18) or index==11: hp=mini(6,hp+1)
-	if rng.randf()<.065: med=1
+	if rng.randf()<tune["med"]: med=1
 	if index==11 and zone==4: drops.append({p=Vector2(292,205),box=true})
 	if room.w==9 and wonders:
 		room.stars=[Vector2(205,97),Vector2(469,259)]
@@ -466,7 +471,7 @@ func buy(i,price):
 	match i:
 		-1,-2: hp=mini(6,hp-i)
 		-3: energy=mini(cap(),energy+100)
-		-4: room.goods=replacements; room.roll+=2
+		-4: room.goods=replacements; room.roll+=tune["step"]
 		-5: paw_id=room.skill; room.skill=-1; cat=0; discover("猫爪·"+PAWS[paw_id])
 		_:
 			bag.append(i)
@@ -512,7 +517,7 @@ func tick(dt,dir,mouse,fire):
 	shield-=dt
 	aim=p.direction_to(mouse)
 	if aim==Vector2.ZERO: aim=Vector2.RIGHT
-	vel=vel.move_toward(dir*ship_speed()*kelp(p),dt*(1570 if dir==Vector2.ZERO or dir.dot(vel)<0 else 1280))
+	vel=vel.move_toward(dir*ship_speed()*kelp(p),dt*(tune["brake"] if dir==Vector2.ZERO or dir.dot(vel)<0 else tune["accel"]))
 	var current=Vector2(current_force()+(35*sin(age*1.3) if zone==2 else 0.0),0) if not inlet and enemies else Vector2.ZERO
 	p=slide_reef(p+(vel+current)*dt,9)
 	recoil-=dt
@@ -552,8 +557,8 @@ func tick(dt,dir,mouse,fire):
 	foes(dt)
 	if mode!="play": return
 	if not enemies and not room.clear: cleared()
-	if index==1 and not zone and enemies and enemies[0].i==2 and enemies[0].open>0 and enemies[0].lost<0 and not target and energy>=100 and p.distance_to(enemies[0].p)<=238:
-		say("金钩已亮 · 瞄准电鳗按住右键，提示后松开  %d → %d 格"%[cells(energy),cells(energy)-2],.2)
+	if index==1 and not zone and enemies and enemies[0].i==2 and enemies[0].open>0 and enemies[0].lost<0 and not target and energy>=cost(0,enemies[0])*100 and p.distance_to(enemies[0].p)<=tune["dist"]:
+		say("金钩已亮 · 瞄准电鳗按住右键，提示后松开  %d → %d 格"%[cells(energy),cells(energy)-roundi(2*cost(0,enemies[0]))],.2)
 	collect(dt)
 func cat_skill():
 	if cat<paw_limit(): say("%s · 还需 %d 战 · %s"%[PAWS[paw_id],paw_limit()-cat,PAW_HELP[paw_id]]); return
@@ -566,14 +571,15 @@ func cat_skill():
 			for foe in enemies.duplicate():
 				if near(foe.p,p,old)<foe.r+18: hit(foe,55)
 		2:
-			for foe in enemies: foe.stun=2.0
+			for foe in enemies: foe.stun=tune["freeze"]
 		3:
 			hazards=hazards.filter(func(b):return b.k!="shot")
-			blast(p,710,23,"bolt")
+			blast(p,710,tune["zap"],"bolt")
 		4: hp=mini(6,hp+1); counter=mini(2,counter+1)
 		5: field(p,"pull",180,3); eddies+=3; bonus_casts+=3
 	cat=0
 	play("cat")
+	if lab: lab.trigger(10)
 	for o in drops: o.p=p
 	fx(p,"star",75,.7)
 func arrange():
@@ -583,10 +589,10 @@ func arrange():
 			var id=room.goods[j]
 			if id>=0: stalls.append({id=id,p=Vector2(196+124*j,140),price=sticker(id),desc=grade(id)+"  "+ITEMS[id][2]})
 		for j in 4:
-			stalls.append({id=-1-j,p=Vector2(158+108*j,234),price=[5,9,8,room.roll][j],desc=["船板 · 恢复 1 血","修船包 · 恢复 2 血","潮瓶 · 潮能 +2 格","摇铃 · 更换三件商品"][j]})
+			stalls.append({id=-1-j,p=Vector2(158+108*j,234),price=[tune["heal"],tune["heal2"],tune["pot"],room.roll][j],desc=["船板 · 恢复 1 血","修船包 · 恢复 2 血","潮瓶 · 潮能 +2 格","摇铃 · 更换三件商品"][j]})
 		if room.get("skill",-1)>0:
 			var skill=room.skill
-			stalls.append({id=-5,p=Vector2(542,140),price=8,desc="替换猫爪 · "+PAWS[skill]+" "+PAW_HELP[skill]})
+			stalls.append({id=-5,p=Vector2(542,140),price=tune["pawprice"],desc="替换猫爪 · "+PAWS[skill]+" "+PAW_HELP[skill]})
 	if room.kind=="鲸契" and not room.used:
 		if not room.goods:
 			var relics=source_pool("鲸契").filter(func(v):return v not in bag)
@@ -616,15 +622,15 @@ func sign_contract():
 	if mode!="pledge" or room.used or contract<0: return
 	var id=room.goods[contract]
 	if id in bag: return
-	if contract==0 and cap()<=100: say("至少保留两格潮能"); return
+	if contract==0 and cap()-tune["pledge"]*50<100: say("至少保留两格潮能"); return
 	if contract==1 and paw_debt>=4: say("猫爪契约已达上限"); return
 	complete_deal(id)
 func complete_deal(id):
 	if contract==0:
-		pledged+=100
+		pledged+=tune["pledge"]*50
 		energy=mini(cap(),energy)
 	else:
-		paw_debt+=2
+		paw_debt+=tune["debt"]
 		cat=0
 	room.used=true
 	stalls=[]
@@ -704,7 +710,7 @@ func expose():
 	elif room.kind in ["海战","精英","秘境"] and (room.kind=="秘境" or charter==2 or (conditions&2) or fishing_rights>0 and room.get("taken",false)):
 		fishing_rights=maxi(0,fishing_rights-1)
 		var x=Vector2(205,97)
-		var rare=room.kind=="秘境" or dice.randf()<.4
+		var rare=room.kind=="秘境" or dice.randf()<tune["rare"]
 		add_spot(x,season_fish() if rare else dice.randi_range(0,3))
 func try_pool(x):
 	if not room.clear or target: return false
@@ -719,9 +725,9 @@ func seal():
 func charter_open(n):
 	if n==0: return true
 	if n in [1,2]: return profile.wins>0
-	return profile.marks.any(func(m):return m%4 in [1,2])
+	return lab!=null or profile.marks.any(func(m):return m%4 in [1,2])
 func price_fish(id):
-	return mini(VALUE[id],3)*(2 if charter==2 else 1)+2*has(25)
+	return mini(VALUE[id],tune["sellcap"])*(2 if charter==2 else 1)+2*has(25)
 func leave_cove():
 	if not inlet: return
 	enter(1)
@@ -756,13 +762,13 @@ func drift(dt):
 		if j!=catch_id:
 			f.p=f.home+Vector2(16*sin(time*1.8+j),6*sin(time*3+j))
 			continue
-		var span=1.16 if f.rough else .95
+		var span=tune["rough"] if f.rough else tune["fine"]
 		haul+=dt/span
 		if haul<.25: f.p=f.home
 		else:
 			if haul-dt/span<.25: play("haul")
 			f.p=f.home.lerp(p,clampf((haul-.25)*.97,0,.77))+Vector2(0,sin(haul*32)*9)
-			if haul>=.60 and haul-dt/span<.60: play("ready")
+			if haul>=tune["goldlow"] and haul-dt/span<tune["goldlow"]: play("ready")
 			if haul>=1.16 or config["自动收竿"] and haul>=.83: land_fish(false)
 		return
 func land_fish(manual=true):
@@ -770,7 +776,7 @@ func land_fish(manual=true):
 	var f=shoal[catch_id]
 	var j=f.loot
 	if haul<.48: return
-	var perfect=manual and haul>=.60 and haul<=.94
+	var perfect=manual and haul>=tune["goldlow"] and haul<=tune["goldhigh"]
 	var overflow=basket.size()>=storage()
 	var first=FISH[j] not in profile.seen
 	var x=f.p
@@ -784,6 +790,7 @@ func land_fish(manual=true):
 	elif not overflow or j==7: room.spots.erase(f)
 	else: f.p=f.home
 	if perfect and (not overflow or j==7):
+		if lab: lab.trigger(8)
 		bonus_casts=mini(9,bonus_casts+3)
 		counter=mini(2,counter+1)
 	if not overflow or j==7: discover(FISH[j])
@@ -812,8 +819,8 @@ func forge():
 	if fish not in [4,5,6]: return
 	var id=fish+22
 	if id in bag: say("已经装备"); return
-	if gold<8: say("锻造需 8 金，鱼获已保留"); return
-	gold-=8
+	if gold<tune["forgeprice"]: say("锻造需 %d 金，鱼获已保留"%tune["forgeprice"]); return
+	gold-=tune["forgeprice"]
 	bag.append(id)
 	remove_slot(selected_fish)
 	selected_fish=0
@@ -826,8 +833,9 @@ func use_fish(sell):
 	var j=basket[selected_fish]
 	if sell:
 		if room.kind!="商店": say("到鱼市打开海图出售"); return
-		if sold>=1: say("本海域已售鱼 · 下个鱼市再收"); return
+		if sold>=tune["sales"]: say("本海域已售鱼 · 下个鱼市再收"); return
 		play("sale")
+		if lab: lab.trigger(9)
 		sold+=1
 		gold+=price_fish(j)
 		if not available("market"): say("解锁双环潮道、河豚棘刺、盐渍桶")
@@ -852,7 +860,8 @@ func use_fish(sell):
 		var before=energy
 		energy=mini(cap(),energy+50*BAIT[j])
 		say("制饵 +%d 格   现有 %d / %d 格"%[cells(energy-before),cells(energy),cells(cap())])
-	if not sell: feast=mini(16,feast+8)
+	if lab and not sell: lab.trigger(11)
+	if not sell: feast=mini(16,feast+tune["eat"])
 	remove_slot(selected_fish)
 	selected_fish=0
 	play("coin")

@@ -51,6 +51,11 @@ func back_action():
 		"play": cancel(); mode="pause"
 		_: mode="play"
 func _input(e):
+	if lab!=null:
+		if lab.capture(e): return
+	elif OS.is_debug_build() and e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2:
+		preload("designer.gd").launch(self)
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_F11 or e.keycode==KEY_ENTER and e.alt_pressed:
 			apply_display(not actual_full(),resolution)
@@ -246,6 +251,9 @@ func debug_action(id,j):
 			11: mode="play"
 var preview=0.0
 func _process(dt):
+	if lab!=null and lab.paused:
+		queue_redraw()
+		return
 	preview-=dt
 	clock+=dt
 	mouse=get_local_mouse_position()
@@ -260,7 +268,7 @@ func _process(dt):
 		slow-=dt
 		# 低帧率分步推进，避免冲刺、回钩穿透及整局变慢。
 		var remaining=minf(.15,dt)*(.64 if target and slow>0 else 1.0)
-		var held=not suppress and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var held=(lab==null or not lab.over_panel()) and not suppress and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		while remaining>0 and mode=="play" and intro<=0:
 			var step=minf(remaining,.018)
 			tick(step,dir,mouse,held)
@@ -289,6 +297,7 @@ func _draw():
 	if mode=="play" and intro>0:
 		cinematic()
 		return
+	if mode=="title" and OS.is_debug_build(): label(320,352,"F2  策划试航",11,ICE,true)
 	if mode=="play": hud()
 	elif mode!="title" and mode!="sink":
 		buttons.clear()

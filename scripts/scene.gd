@@ -52,7 +52,7 @@ func world():
 	if shoal: fish_view()
 	for e in enemies:
 		if intro>0 and intro_boss and e.i>=11: continue
-		if e.t<.82 and e.stun<=0 and (e.lost<0 or e.i==3 or e.i>=11):
+		if e.t<tune["warn"] and e.stun<=0 and (e.lost<0 or e.i==3 or e.i>=11):
 			var danger=Color(1,.42,.32,.84)
 			if e.has("species"):
 				if e.lost<0: tell(e)
@@ -360,7 +360,7 @@ func breaker(q,u):
 func warning(h):
 	var q=h.p.round()
 	var u=clampf(1-h.t/h.life,0,1)
-	var grab=counter>0 and h.t<=.52 and p.distance_to(q)<=238
+	var grab=counter>0 and h.t<=tune["parry"] and p.distance_to(q)<=238
 	for j in range(-int(h.r),int(h.r),3):
 		var w=floor(sqrt(maxf(0,h.r*h.r-j*j)))
 		box(q.x-w,q.y+j,w*2,3,Color(.9,.15,.14,.09+.12*u))
@@ -487,7 +487,7 @@ func marketplace():
 		label(x.x,x.y+26,t,10,SUN if whale or gold>=a.price else RED,true)
 	if focus:
 		var q=focus.p
-		var fee=("抵押 2 格上限" if focus==stalls[0] else "本局猫爪需求 +2") if whale else "%d 金"%focus.price
+		var fee=("抵押 %d 格上限"%tune["pledge"] if focus==stalls[0] else "本局猫爪需求 +%d"%tune["debt"]) if whale else "%d 金"%focus.price
 		hint(Vector2(q.x,q.y-2),focus.desc+"   "+fee+("   E 交易" if nearby() else "   靠近购买"))
 	elif ttl<=0:
 		hint(Vector2(320,333),("鲸契  /  只可签一次" if whale else "灯火鱼市  /  靠近浮台或悬停查看")+"   ·   E 交易")
@@ -543,10 +543,10 @@ func fish_view():
 	else:
 		box(210,262,220,34,INK)
 		box(222,285,196,6,Color("436989"))
-		box(323,285,58,6,SUN)
+		box(222+169*tune["goldlow"],285,169*(tune["goldhigh"]-tune["goldlow"]),6,SUN)
 		box(221+haul*169,282,3,12,MILK)
 		var note="已咬钩 · 等待自动收线"
-		if not config["自动收竿"]: note="金区再点或松开 · 爆钩与反钓" if haul>=.60 and haul<=.94 else "等金区再点 · 不操作也能收鱼"
+		if not config["自动收竿"]: note="金区再点或松开 · 爆钩与反钓" if haul>=tune["goldlow"] and haul<=tune["goldhigh"] else "等金区再点 · 不操作也能收鱼"
 		label(320,277,note,11,MILK,true)
 func cove():
 	for j in 2:

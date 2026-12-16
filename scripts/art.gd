@@ -257,11 +257,11 @@ func beast(e):
 	var tint=Color.WHITE*(1+config["闪光"]*.024) if e.flash>0 else Color.WHITE
 	if e.born>.12 and intro<=0: tint.a=.65
 	box(x.x-e.r,x.y+e.r*.58,2*e.r,4,Color("08284084"))
-	if i==1 and e.t<.82: s+=.55*(1-e.t/.82)
+	if i==1 and e.t<tune["warn"]: s+=.55*(1-e.t/tune["warn"])
 	if k==7: at(x,1,time*.9)
 	if e.lost>=0: tint*=Color(.59,.64,.78)
 	if i>=11:
-		var windup=clampf(1-e.t/.82,0,1)
+		var windup=clampf(1-e.t/tune["warn"],0,1)
 		x-=e.p.direction_to(e.mark)*round(windup*5)
 		regalia(x,i,windup,phase(e),e.lost)
 	if e.has("species"): marine(x,e.species,1,tint,p.x>x.x)
