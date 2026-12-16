@@ -3,10 +3,10 @@ func ring(x,count,s,source="河豚棘刺"):
 	for j in count: field(x,"shot",4,5,Vector2.from_angle(TAU*j/count+time)*s,source)
 func phase(e):
 	if e.i<11: return 0
-	return 2 if e.h<=LIFE[e.i]*.3 else (1 if e.h<=LIFE[e.i]*.65 else 0)
+	return 2 if e.h<=LIFE[e.i]*tune["p2"] else (1 if e.h<=LIFE[e.i]*tune["p1"] else 0)
 func fan(e,count,angle):
 	var aim_at=e.p.direction_to(e.mark)
-	for j in count: field(e.p,"shot",4,4,aim_at.rotated((j-(count-1)*.5)*angle)*122,MOB[e.i]+"扇射")
+	for j in count: field(e.p,"shot",4,4,aim_at.rotated((j-(count-1)*.5)*angle)*tune["fan"],MOB[e.i]+"扇射")
 func attack(e):
 	var i=e.i
 	play("roar" if i>=11 else ["bite","spine","zap","crack","inkjet","charge","bite","spine","zap","crack","inkjet"][i])
@@ -15,8 +15,8 @@ func attack(e):
 	var rage=stage>0
 	var k=e.n%4
 	e.n+=1
-	e.t=(3.5 if not rage else 2.25)+rng.randf()*.65
-	if i<11: e.t-=zone*.235
+	e.t=( tune["period"] if not rage else 2.25)+rng.randf()*.65
+	if i<11: e.t-=zone*tune["faster"]
 	if e.has("species"):
 		if e.lost>=0: return
 		match e.species:
@@ -38,9 +38,9 @@ func attack(e):
 				for side in [-1,0,1]: field(e.p,"shot",5,3,a.rotated(side*.38)*156,"海蛇毒牙")
 		return
 	if charter==3 and i>=11: field(bounds(CENTER*2-e.mark),"smash",35,1.35)
-	if i>=11: e.t=[2.65,2.18,1.87][stage]+rng.randf()*.2
+	if i>=11: e.t=[tune["period1"],tune["period2"],tune["period3"]][stage]+rng.randf()*.2
 	if e.lost<0 and parts_for(i):
-		e.open=3.25
+		e.open=tune["window"]
 		play("open")
 	match i:
 		0: e.v=a*290
@@ -136,21 +136,21 @@ func foes(dt):
 			e.stage=phase(e)
 			e.molt=.65
 			play("molt")
-			e.stun=.48
+			e.stun=tune["molt"]
 			say(["","外壳碎裂","最后一潮"][e.stage],.85)
 			e.t=minf(e.t,1.05)
 			fx(e.p,"star",60,.44)
 			play("bolt")
-		if e.t>.82:
+		if e.t>tune["warn"]:
 			e.mark=p
-			if e.t-dt<=.82: play("snarl" if e.i in [0,3,6,7,11,14] else "warn")
+			if e.t-dt<=tune["warn"]: play("snarl" if e.i in [0,3,6,7,11,14] else "warn")
 		e.t-=dt
 		if e.t<=0: attack(e)
 		var a=e.p.direction_to(p)
-		var s=[53,23,30,24,27,14,27,33,32,28,31,32,29,25,47,35,32][e.i]
-		if e.i<11: s*=1+zone*.065
+		var s=mob_speed[e.i]
+		if e.i<11: s*=1+zone*tune["mobrate"]
 		if e.i in [2,4,8,10,12,13,15,16] and e.p.distance_to(p)<135: a=a.orthogonal()
-		if e.t<.82 or e.t>3.5: s=0
+		if e.t<tune["warn"] or e.t>3.5: s=0
 		if e==target:
 			a=e.p.direction_to(p)
 			s=(28+sin(time*26)*43) if e.p.distance_to(p)>62 else 0
@@ -169,7 +169,7 @@ func foes(dt):
 			if normal==Vector2.ZERO: normal=Vector2.RIGHT
 			if not e.get("touching",false) and time>=e.get("touch_at",0.0):
 				hurt(enemy_name(e)+("冲撞" if e.v.length()>150 else "接触"),2 if e.i>=11 and e.v.length()>200 else 1,e.p)
-				e.touch_at=time+1.6
+				e.touch_at=time+tune["touch"]
 				e.touching=true
 				e.v=-normal*167
 				fx(e.p+normal*e.r,"foam",15,.22)
@@ -204,7 +204,7 @@ func foes(dt):
 				if h.t<=0: field(h.p,"oil",h.r,1.38); play("foam")
 			"oil","shock":
 				var active=h.life-h.t
-				if active>=(.64 if h.k=="shock" else .22) and d<h.r and not h.get("spent",false):
+				if active>=(.64 if h.k=="shock" else tune["oil"]) and d<h.r and not h.get("spent",false):
 					h.spent=true
 					hurt("章鱼墨池" if h.k=="oil" else "水母放电",1,h.p)
 			"ink":
@@ -215,7 +215,7 @@ func foes(dt):
 				if h.t<=0:
 					var thunder=h.k=="storm"
 					strikes.append({p=h.p,r=h.r,k=h.k,t=.38})
-					if thunder and index!=11: blast(h.p,h.r,10,"bolt")
+					if thunder and index!=11: blast(h.p,h.r,tune["storm"],"bolt")
 					else:
 						fx(h.p,"bolt" if thunder else "red",h.r)
 						play("bolt" if thunder else "boom")

@@ -147,7 +147,7 @@ func hud():
 			plate(183,7,274,27)
 			box(189,26,262,4,Color("522840"))
 			box(189,26,262*float(e.h)/LIFE[e.i],4,RED)
-			for f in [.3,.65]: box(189+262*f,25,2,6,NIGHT)
+			for f in [tune["p2"],tune["p1"]]: box(189+262*f,25,2,6,NIGHT)
 			label(320,21,MOB[e.i]+"    "+["初潮","巨浪","狂潮"][phase(e)]+(("   潮盾 · 夺取可破" if e.lost<0 else "   潮盾 %.1f"%e.guard) if e.guard>0 else ""),11,PAPER,true)
 	if room.clear and not shoal and ttl<=0 and not target and not stalls and not room.kind=="鲸契":
 		if drops.any(func(o):return o.has("box")): hint(Vector2(320,295),"E  开启宝箱")
@@ -179,9 +179,9 @@ func cargo_view():
 		button(416,117,138,"消耗 · "+bait_text(id),"bait")
 		button(282,148,126,("卖出 " if room.kind=="商店" else "鱼市可卖 ")+"%d 金"%price_fish(id),"sell")
 		if id in [4,5,6] and id+22 not in bag:
-			button(416,148,138,"锻造 "+ITEMS[id+22][1]+" −8金","forge")
+			button(416,148,138,"锻造 "+ITEMS[id+22][1]+" −%d金"%tune["forgeprice"],"forge")
 			label(282,191,ITEMS[id+22][2],10,ICE)
-		label(282,210,"食用 +5伤×8投   ·   %s %d/3"%[BUILDS[id]+(" ★" if id in profile.recipes else ""),build_stage(id)],9,BRASS)
+		label(282,210,"食用 +%d伤×%d投   ·   %s %d/3"%[tune["buff"],tune["eat"],BUILDS[id]+(" ★" if id in profile.recipes else ""),build_stage(id)],9,BRASS)
 		var names=KITS[id].map(func(n):return ITEMS[n][1])
 		label(320,289,"三件联动   "+CORE[PAIRS[id]]+" + 任一  "+" / ".join(names)+"   →   "+FINISHERS[id],9,SUN if build_stage(id)==3 else ICE,true)
 		button(461,195,93,"确认放流" if release_slot==selected_fish and ttl>0 else "放流","free",21)
@@ -262,7 +262,7 @@ func chart():
 		label(q.x+15,q.y+4,TITLES[i],11,PAPER)
 	label(392,181,"青色已清   紫色未清",10,ICE)
 	label(392,197,"浅色缺口可通航",10,BRASS)
-	label(87,225,"新核心 2 / 4 / 6 格   ·   持有 3 / 6 种后涨价   ·   同饵、强化和首领始终 2 格",10,ICE)
+	label(87,225,"新核心 %d / %d / %d 格   ·   持有 %d / %d 种后涨价   ·   同饵、强化和首领 %d 格"%[tune["new"],tune["new"]+2,tune["new"]+4,tune["first"],tune["second"],tune["discount"]],10,ICE)
 	for i in cores.size():
 		var q=Vector2(103+i*27,244)
 		icon(q,cores[i],9)
@@ -282,7 +282,7 @@ func chart():
 		button(392,280,157,("出售" if room.kind=="商店" else "到鱼市出售")+"  %d 金"%(price_fish(basket[selected_fish])),"sell",22)
 		var held=basket[selected_fish]
 		if held in [4,5,6] and held+22 not in bag:
-			button(392,304,157,"锻造 "+ITEMS[held+22][1]+"  −8 金","forge",21)
+			button(392,304,157,"锻造 "+ITEMS[held+22][1]+"  −%d 金"%tune["forgeprice"],"forge",21)
 			if Rect2(392,304,157,21).has_point(mouse): hint(Vector2(470,274),"消耗鱼获   "+ITEMS[held+22][2])
 	else: label(392,270,"金区收线可得鱼获",10,BRASS)
 	button(85,303,141,"B  船舱背包","pack")
@@ -397,14 +397,14 @@ func menu():
 			back()
 		"stats":
 			panel("船况    /    C 返回")
-			var data=[["出钩", "%.1f"%power()],["回钩",str(back_power())],["攻速","%.2f / 秒"%speed()],["船速",str(ship_speed())],["出钩暴击","%d%%"%roundi(100*critical())],["回程暴击","%d%%"%roundi(100*critical(true))],["射程",str(reach_px())],["回速",str(roundi(810*(1+.4*has(3)+.3*has(38))))]]
+			var data=[["出钩", "%.1f"%power()],["回钩",str(back_power())],["攻速","%.2f / 秒"%speed()],["船速",str(ship_speed())],["出钩暴击","%d%%"%roundi(100*critical())],["回程暴击","%d%%"%roundi(100*critical(true))],["射程",str(reach_px())],["回速",str(roundi(tune["in"]*(1+.4*has(3)+.3*has(38))))]]
 			for j in data.size():
 				var x=94+j%2*233
 				var y=92+j/2*30
 				label(x,y,data[j][0],12,PAPER)
 				label(x+108,y,data[j][1],12,ICE)
 			label(320,213,delta_text if delta_text else "常态面板 · 不计过载与目标条件",11,BRASS,true)
-			label(320,239,"猫爪  "+PAWS[paw_id]+"   "+PAW_HELP[paw_id]+"     /     本海域可售鱼 %d 尾"%maxi(0,1-sold),12,ICE,true)
+			label(320,239,"猫爪  "+PAWS[paw_id]+"   "+PAW_HELP[paw_id]+"     /     本海域可售鱼 %d 尾"%maxi(0,tune["sales"]-sold),12,ICE,true)
 			label(320,269,"装备常驻    ·    活饵单选    ·    夺取封招    ·    鲸契改规则",11,PAPER,true)
 			back()
 		"map": chart()
@@ -415,8 +415,8 @@ func menu():
 			var id=room.goods[contract]
 			merch(Vector2(320,100),id,2)
 			label(320,150,grade(id)+"   ·   "+ITEMS[id][2],14,MILK,true)
-			label(320,180,"本局潮能上限 −2 格，跨海域保留，重开恢复" if contract==0 else "猫爪清零，本局每次充满需 %d → %d 场战斗"%[paw_limit(),paw_limit()+2],12,SUN,true)
-			label(320,204,"溢出值消失，上限低于 6 格 时无法钓月" if contract==0 else "每场清敌只充一格，跨海域保留，重开恢复",11,RED,true)
+			label(320,180,"本局潮能上限 −%d 格，跨海域保留，重开恢复"%tune["pledge"] if contract==0 else "猫爪清零，本局每次充满需 %d → %d 场战斗"%[paw_limit(),paw_limit()+tune["debt"]],12,SUN,true)
+			label(320,204,"溢出值消失，上限低于 %d 格 时无法钓月"%tune["moon"] if contract==0 else "每场清敌只充一格，跨海域保留，重开恢复",11,RED,true)
 			button(155,244,150,"签下鲸契","sign",30)
 			button(335,244,150,"放弃交易","back",30)
 		"event":
