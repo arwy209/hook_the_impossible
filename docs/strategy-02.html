@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hook the Impossible · 策略访谈 02</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ec;color:#193c42;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+header{background:#10363e;color:#fff;display:flex;align-items:center;gap:12px;padding:16px 4%;flex-wrap:wrap;position:sticky;top:0;z-index:2}
+header b{margin-right:auto;letter-spacing:.04em}button,select,textarea{font:inherit;color:inherit;border:1px solid #c2cfca;background:white;border-radius:7px;padding:7px 13px}button,select{cursor:pointer;font-size:14px;color:#123940}button:hover,button:focus-visible{background:#e3efe9}button.primary{background:#ffcf85;border-color:transparent;font-weight:bold}button:disabled{opacity:.4;cursor:auto}
+main{max-width:1190px;margin:auto;display:grid;grid-template-columns:245px minmax(0,1fr);gap:5%;padding:24px 3% 80px}nav{position:sticky;top:95px;max-height:calc(100vh - 116px);overflow:auto}nav button{border:none;background:none;width:100%;display:block;text-align:left;padding:7px 8px}nav button[aria-current=true]{background:#195d61;color:white}small,footer,#progress{font-size:13px;color:#526b6d}#msg{color:#ffdb9f;font-size:13px}
+h1{font-size:30px;margin:0}h2{font-size:18px;margin:5px 0 14px}article{margin:16px 0;background:#fff;border:1px solid #dbe0d9;border-radius:12px;padding:20px 24px;break-inside:avoid}em{font: bold 13px monospace;color:#a04e25;margin-right:10px}aside{padding:15px 20px;border-left:4px solid #d88650;background:#fff0d9;margin:16px 0;font-size:15px}.ref{background:#e7f3ed;padding:12px 15px;margin-bottom:16px;border-radius:5px;font-size:15px}.idea{background:#f3ecf6;color:#5b4269}.ref b{margin-right:12px}label{font-size:14px;font-weight:bold;display:flex;justify-content:space-between;align-items:center}textarea{display:block;width:100%;resize:vertical;min-height:96px;margin-top:9px;line-height:1.65;padding:12px}textarea::placeholder{color:#6a7c80}textarea:focus,select:focus{outline:2px solid #2d8881}.bar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0}#jump{display:none}p{margin:8px 0}.paper{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:840px){main{display:block;padding:15px}nav{display:none}#jump{display:block;width:100%;margin-bottom:12px}header{position:static;gap:6px}header b{width:100%}article{padding:14px}h1{font-size:24px}}
+@media print{header,nav,.bar,#jump,textarea,select,#progress,footer{display:none!important}main{display:block;padding:0}.paper{display:block}article{border:none;border-top:1px solid #ccc}h1{break-before:page}h1:first-child{break-before:auto}}
+details{margin-top:10px;font-size:14px;color:#386063}summary{cursor:pointer}textarea{min-height:145px}</style>
+<header><b>HOOK THE IMPOSSIBLE　/　策略访谈 02</b><span id="msg"></span><button id="save">保存可续填副本</button><button class="primary" id="send">导出给助手</button></header>
+<main><nav id="chapters" aria-label="章节"></nav><section><select id="jump" aria-label="章节选择"></select>
+<div id="progress"></div><div id="page"></div><div class="bar"><button id="prev">← 上一章</button><button id="all">展开全部 / 打印预览</button><button id="next">下一章 →</button></div>
+<footer>中英文名待定　·　规则基线 v0.10.0 / f03d414　·　GDD 0.2<br>离线填写，无需登录。原文件不会自动改写。离开前点“保存可续填副本”，下次打开最新下载的 HTML。导出只包含已填内容，请自行发回对话。浏览器打印全部章节前请先展开全部。</footer></section></main>
+<script id="snapshot" type="application/json">{}</script>
+<script>
+const book=[{"title":"先聊这五件事","desc":"这五题决定核心循环。答一题也可以停。","rows":[{"id":"A1","q":"一个人一路绕开鱼点，靠战斗夺取也打到了最后。他错过了什么，才会让你觉得钓鱼仍然是主角？","why":"主线与钓鱼的关系 · §2、4","h":"如果这样通关我会觉得……我最舍不得让他错过……"},{"id":"A2","q":"一个不擅长瞄准的朋友很会经营。她能走到哪里？你希望哪一下仍由她亲手完成？","why":"辅助操作和挑战边界 · §3、9","h":"我愿意让系统代劳……最希望她自己判断……"},{"id":"A3","q":"苦心经营出的组合让首领来不及出第二招就倒下了。你会想截图炫耀，还是觉得错过了什么？","why":"首领是否保留必经阶段 · §3、7","h":"哪种情况下秒杀最爽？哪种情况下会扫兴？"},{"id":"A4","q":"开局拿到一件古怪又弱的装备。你看到什么机会就愿意继续？发生什么会让你立刻重开？","why":"随机下限、转型与极端强度 · §5、9","h":"讲一次你曾经把烂开局玩活的经历也可以。"},{"id":"A5","q":"海里映着一座灯塔。钓起它的倒影后，你第一反应会回头看哪里？发生什么会让你觉得合情合理？","why":"检验倒影规则和故事方向 · §8","h":"可以完全否定倒影设定。也可以从你想看到的怪事讲起。"}]},{"title":"咬钩之前与之后","desc":"想象自己手里正握着鱼竿。","rows":[{"id":"B1","q":"两处水纹只能先选一处。你希望自己凭什么判断？哪些信息一提前知道就没意思了？","why":"预告与揭晓 · §2、4","h":"看水面时我想猜……直到出水才想知道……"},{"id":"B2","q":"钩上已有一条想要的小鱼，大影子追了上来。你愿意拿什么冒险？最坏结果到哪里会想关游戏？","why":"加码和损失边界 · §4","h":"我敢赌……有件事必须提前告诉我……"},{"id":"B3","q":"十几次出海后，遇到熟悉的普通鱼，你还愿意亲手做哪一步？哪一步最先想跳过？","why":"重复操作和技巧上限 · §4","h":"回忆一个你享受重复操作的瞬间。"},{"id":"B4","q":"首领露出破绽时旁边有稀有鱼上浮。你希望能停战处理、边躲边钓、战后再找，还是有别的办法？","why":"战斗与钓鱼能否同时发生 · §3、4","h":"什么情况下错过这条鱼你会服气？"}]},{"title":"构筑的主导权","desc":"这里关心你想保留的乐趣，不需要设计道具表。","rows":[{"id":"C1","q":"同一局里，换一条鱼和夺走一个敌人的能力，哪件事应该更像换了一套武器？","why":"决定主要攻击形态由谁掌握 · §5","h":"我希望拿到鱼以后……夺取以后……"},{"id":"C2","q":"已经玩成一套远投流，突然钓到极罕见的近身鱼。怎样才值得你半路转型？","why":"换饵成本和旧投入如何保值 · §5","h":"我希望保留……愿意放弃……"},{"id":"C3","q":"当你决定不夺取一个已经露出破绽的敌人时，最有意思的理由是什么？","why":"潮能和夺取的取舍 · §5、6","h":"我宁愿让它活着使用这个招式，因为……"},{"id":"C4","q":"两件普通东西碰到一起意外强大。你希望提前看见搭配提示、自己推理，还是用过才看懂？","why":"组合可见性和图鉴记录 · §5","h":"直接效果应该告诉我……组合秘密可以藏到……"}]},{"title":"经营与反悔","desc":"不用报价格，只写哪些东西你会舍不得。","rows":[{"id":"D1","q":"修船还差一点钱，卖掉当前最喜欢的活饵刚好够。什么条件会让你真的卖？","why":"鱼价与生存机会 · §2、6","h":"假如前面有……我就会……"},{"id":"D2","q":"商店里已经有一件挺适合的装备。刷新时，失去货架、失去金币、失去以后别处的机会，哪种最让你犹豫？","why":"刷新资源是否跨房间竞争 · §6","h":"什么情况下刷新会变成机械操作？"},{"id":"D3","q":"鲸契给你最想要的能力。你愿意让鲸拿走什么？哪种代价你每次都能毫不犹豫地付？","why":"排除无意义代价 · §6","h":"我会特别纠结……永远无所谓……"},{"id":"D4","q":"一次选择让你后悔了。哪些错误想有机会补救，哪些就该跟着你到结局？","why":"撤回、补救与长期后果 · §6、8","h":"可以很贵地赎回……绝不应该重来……"}]},{"title":"战斗的快乐与失败","desc":"讲画面和手上的感觉即可。","rows":[{"id":"E1","q":"只剩一艘船、一条线和一只怪，没拿任何强化。你最希望靠什么动作把它打得很漂亮？","why":"确定普通攻击本身的乐趣 · §3、7","h":"我先……等到它……然后……"},{"id":"E2","q":"后期全屏连锁，你会愿意牺牲哪些华丽效果换清晰？哪一个瞬间必须把演出做足？","why":"混战的信息顺序 · §10","h":"我最怕看不清……但希望……特别夸张。"},{"id":"E3","q":"死在只差最后一击的首领前。你更想原样再打、同种子从头经营，还是马上看新开局？","why":"失败后的重试入口 · §7、9","h":"我最想证明……不想重复……"},{"id":"E4","q":"高手发现可以引诱首领自己撞开出口，直接离开。你期待游戏怎么回应这个聪明解法？","why":"替代胜利和奖励资格 · §7、9","h":"可以跳过……但应失去或获得……"}]},{"title":"世界记忆与结局","desc":"不用写完整故事。讲一个你想亲自发现的细节。","rows":[{"id":"F1","q":"如果海洋只记住你的一件小事，你希望是什么？后来怎样出现，你才会认出是自己造成的？","why":"优先制作哪条历史记录 · §8","h":"前面我……很久以后我看到……"},{"id":"F2","q":"你钓走了雷暴，海上变安全了。又失去什么好处，才会让你下局考虑留着雷？","why":"世界变化是否成为真实策略 · §8","h":"对某套打法来说，雷暴反而……"},{"id":"F3","q":"一条隐藏路线你玩了许多局都没进过。你希望游戏留下哪种线索？哪些暗示会毁掉发现的快乐？","why":"秘密入口、解锁和重玩 · §8、9","h":"我喜欢自己从……猜出来。"},{"id":"F4","q":"海里的生物在阻止你带走某样东西。到结尾你希望怎样重新理解它们？","why":"叙事反转与情绪基调 · §8","h":"哪怕只有一种感觉，或只说绝对不喜欢什么。"}]},{"title":"作品的气质与第一份试玩","desc":"这部分可以等玩到原型再答。","rows":[{"id":"G1","q":"假如只能放一张没有文字的商店截图，画面里发生什么会让你想点进去？","why":"视觉重心与作品识别 · §10","h":"玩家、海面和危险各占画面哪里？"},{"id":"G2","q":"朋友在语音里向你安利这款游戏。你希望名字听上去带什么气质？有没有喜欢的其他作品名字，为什么？","why":"中英文命名方向 · §10","h":"可以只给语气、声音、意象或反例。"},{"id":"G3","q":"第一份小样只能证明一件事。你最想亲自试哪个瞬间？看到什么会让你觉得应该换方向？","why":"原型优先级与停止条件 · §11","h":"也可以指出 GDD 里我理解错的一句话。"}]}], $=id=>document.getElementById(id)
+const state=JSON.parse($('snapshot').textContent), notes=state.notes||{}
+let index=state.index||0, expanded=false, dirty=false
+function el(parent,tag,txt,cls){let n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;parent.appendChild(n);return n}
+function count(ch){return ch.rows.filter(r=>notes[r.id]).length}
+function update(){
+ let n=book.reduce((n,c)=>n+count(c),0)
+ $('progress').textContent='本轮已记录 '+n+' 条想法　·　按需选填，空白不作新决定。离开前请保存副本。'
+ book.forEach((ch,i)=>{let b=$('chapters').children[i];b.textContent=String(i+1).padStart(2,'0')+'　'+ch.title+(count(ch)?' · '+count(ch):'');b.setAttribute('aria-current',!expanded&&i===index)})
+ $('msg').textContent=dirty?'尚未保存':''
+}
+function render(){
+ let p=$('page');p.replaceChildren()
+ book.forEach((ch,i)=>{
+ if(!expanded&&i!==index)return
+ el(p,'h1',String(i+1).padStart(2,'0')+'　'+ch.title)
+ el(p,'small',ch.desc)
+ if(i===0){
+ el(p,'aside','上一轮的 15 条已经纳入 GDD。这里只聊尚未决定的事。先答 A1–A5 中最有感觉的一题，举例、反驳题目或写“先让我试试”都可以。')
+ el(p,'small','不需要选处理方式或给数值。题下可展开查看这题会改变什么。留空永远代表开放。')
+ }
+ ch.rows.forEach(({id,q,why,h})=>{
+ let card=el(p,'article'),head=el(card,'h2');el(head,'em',id);el(head,'span',q)
+ let t=el(card,'textarea');t.rows=5;t.placeholder=h;t.setAttribute('aria-label',id+' '+q);t.value=notes[id]?.body||''
+ let d=el(card,'details');el(d,'summary','这题会改变什么？');el(d,'small',why)
+ let print=el(card,'div','','paper')
+ function sync(){print.textContent=t.value}
+ sync()
+ t.oninput=()=>{if(t.value.trim())notes[id]={body:t.value};else delete notes[id];dirty=true;sync();update()}
+ })
+ })
+ $('prev').disabled=expanded||!index;$('next').disabled=expanded||index===book.length-1
+ $('all').textContent=expanded?'返回分章填写':'展开全部 / 打印预览';$('jump').selectedIndex=expanded?-1:index;update()
+}
+function go(i){index=i;expanded=false;render();window.scrollTo(0,0)}
+book.forEach((c,i)=>{el($('chapters'),'button',c.title).onclick=()=>go(i);el($('jump'),'option',(i+1)+'　'+c.title)})
+$('jump').onchange=e=>go(e.target.selectedIndex);$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1)
+$('all').onclick=()=>{expanded=!expanded;render();window.scrollTo(0,0)}
+function download(content,ext){
+ const a=el(document.body,'a'),url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:ext==='html'?'text/html;charset=utf-8':'text/plain;charset=utf-8'}))
+ a.href=url;a.download='Hook-'+(ext==='html'?'策略访谈 02-续填':'策略交接')+'-'+Date.now()+'.'+ext;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+function backup(){
+ let root=document.documentElement.cloneNode(true)
+ for(const id of ['chapters','jump','page','progress','msg'])root.querySelector('#'+id).replaceChildren()
+ root.querySelector('#snapshot').textContent=JSON.stringify({notes,index}).replace(/</g,'\\u003c')
+ return '<!doctype html>\n'+root.outerHTML
+}
+function report(){
+ let s=['Hook the Impossible　策略访谈 02 · GDD 0.2','仅含填写项。未答保持开放，先讨论方案。']
+ book.forEach(c=>{if(count(c)){s.push('\n【'+c.title+'】');for(let {id,q} of c.rows){let v=notes[id];if(v)s.push('\n'+id+' '+q,v.body.trim())}}})
+ return s.join('\n')
+}
+$('save').onclick=()=>{download(backup(),'html');dirty=false;$('msg').textContent='请确认副本已下载'}
+$('send').onclick=()=>{if(!Object.keys(notes).length)return alert('先填一条想法。');download(report(),'txt')}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
+render()
+</script></html>
