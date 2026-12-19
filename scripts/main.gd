@@ -116,7 +116,19 @@ func _input(e):
 				if e.pressed: lock_on(mouse)
 				else: release_line()
 			elif not e.pressed: cancel()
+func launch_trial():
+	var trip=load("res://scripts/trial.gd").new()
+	trip.harbor=self
+	visible=false
+	set_process(false)
+	set_process_input(false)
+	get_parent().add_child(trip)
+	return trip
+
 func action(id):
+	if id=="short_trip":
+		launch_trial()
+		return
 	if id!="free" or ttl<=0: release_slot=-1
 	ttl=0
 	var j=id.to_int()
@@ -297,6 +309,7 @@ func _draw():
 	if mode=="play" and intro>0:
 		cinematic()
 		return
+	if mode=="title": button(42,306,198,"浅湾试航   /   GDD 02","short_trip",29)
 	if mode=="title" and OS.is_debug_build(): label(320,352,"F2  策划试航",11,ICE,true)
 	if mode=="play": hud()
 	elif mode!="title" and mode!="sink":
