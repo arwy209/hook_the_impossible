@@ -55,8 +55,8 @@ func title():
 	arc(q+Vector2(84,-6),48,PAPER,1,4.34,6.99)
 	sparkle(q+Vector2(120,25),5,SUN)
 	label(43,61,"H O O K   T H E   I M P O S S I B L E",10,BRASS)
-	label(43,106,"连海神都能钓",34,Color("883c46"))
-	label(42,103,"连海神都能钓",34,PAPER)
+	label(43,106,"浅湾航海记",34,Color("883c46"))
+	label(42,103,"浅湾航海记",34,PAPER)
 	box(44,123,194,1,BRASS)
 	for j in 4:
 		var y=153+j*38
@@ -68,7 +68,7 @@ func title():
 			box(64,y+7,2,8,SUN)
 		label(78,y+20,["开始航行","海洋图鉴","航行设置","退出游戏"][j],14,PAPER if focus else Color("bcabb0"))
 		buttons.append([rect,["dock","book","settings","exit"][j]])
-	label(45,332,"卷一    偷走月亮的猫",11,BRASS)
+	if mode!="title": label(45,332,"卷一    偷走月亮的猫",11,BRASS)
 func hud():
 	if not inlet and room.clear and room.spots and mouse.distance_to(room.spots[0].p)<48 and catch_id<0 and ttl<=0 and not drops:
 		hint(Vector2(320,320),"海面有动静 · 点水纹钓鱼，或直接离开")

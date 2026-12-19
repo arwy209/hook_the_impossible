@@ -216,6 +216,10 @@ func reel(h):
 		if 7 in cores and h.id%(5-has(12))==0: field(h.p,"pull",90+18*bonus_rank(7),3); play("pull")
 		if 8 in cores and h.id%(3-has(12))==0: blast(h.p,65,21+9*has(10)+10*bonus_rank(8),"bolt")
 		if has(9) and h.id%4==0: blast(h.p,52,16,"boom")
+func hook_radius(_h):
+	return tune["radius"]+3*has(6)
+func pierces(_h):
+	return false
 func move_hooks(dt):
 	for h in hooks.duplicate():
 		h.tick-=dt
@@ -254,7 +258,7 @@ func move_hooks(dt):
 				hit(e,1+has(10)+bonus_rank(0))
 				fx(e.p,"zap")
 			if e==target and e.h<=8 and e.i<11: continue
-			if e.h<=0 or e in h.seen or near(e.p,old,h.p)>e.r+tune["radius"]+3*has(6): continue
+			if e.h<=0 or e in h.seen or near(e.p,old,h.p)>e.r+hook_radius(h): continue
 			h.seen.append(e)
 			var crit=rng.randf()<critical(h.back)
 			var dmg=back_power() if h.back else power()
@@ -295,6 +299,7 @@ func move_hooks(dt):
 			if not h.back and not h.minor:
 				if 4 in cores:
 					for j in 2+bonus_rank(4): hook(h.p,h.a.rotated(-.8+1.6*j/(1+bonus_rank(4))),true)
+				if pierces(h): continue
 				if has(5) and not h.bounce and enemies.size()>1:
 					h.bounce=true
 					h.a=h.p.direction_to(enemies.back().p if enemies.back()!=e else enemies.front().p)
