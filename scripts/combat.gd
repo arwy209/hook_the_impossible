@@ -1,6 +1,7 @@
 extends "base.gd"
 func spawn(i,x):
-	var e={i=i,p=x,h=LIFE[i],r=34 if i>=11 else (17 if i>=8 else 11),t=1.6+rng.randf(),mark=p,n=0,open=0.0,lost=-1,flash=0.0,v=Vector2.ZERO,bleed=0.0,ice=0.0,wounded=false,born=.46,stun=0.0,resist=0.0,guard=0.0,pressure=0,partial=0.0}
+	serial+=1
+	var e={uid=serial,i=i,p=x,h=LIFE[i],r=34 if i>=11 else (17 if i>=8 else 11),t=1.6+rng.randf(),mark=p,n=0,open=0.0,lost=-1,flash=0.0,v=Vector2.ZERO,bleed=0.0,ice=0.0,wounded=false,born=.46,stun=0.0,resist=0.0,guard=0.0,pressure=0,partial=0.0}
 	e.p=slide_reef(x,e.r)
 	if e.p.distance_to(p)<78:
 		e.p=slide_reef(CENTER*2-e.p,e.r)
@@ -20,7 +21,13 @@ func hurt(src,n=1,origin=Vector2.INF):
 	last_hit={source=src,origin=origin,boat=p,at=time,amount=mini(hp,n)}
 	hp=maxi(0,hp-n)
 	cause=src
-	damage_time=1.6
+	damage_time=2.15
+	impact_note="横移躲开，或让礁石挡下它"
+	if "落雷" in src or "砸" in src or "重砸" in src or "夹击" in src or "咬" in src or "拍击" in src: impact_note="在落下前驶出标记区域"
+	if "墨池" in src: impact_note="避开落墨后冒泡的水面"
+	if "冲撞" in src or "扑" in src: impact_note="横移避开，也能引它撞礁"
+	if "放电" in src or "电波" in src: impact_note="用礁石挡住电波"
+	impact_trace=[origin if origin!=Vector2.INF else p,p]
 	damage_log.push_front("%s  −%d   %02d:%02d"%[src,n,int(time/60),int(time)%60])
 	if damage_log.size()>3: damage_log.pop_back()
 	damage_amt=last_hit.amount
@@ -123,7 +130,7 @@ func field(x,k,r,t,v=Vector2.ZERO,source=""):
 	if k in ["storm","smash"]:
 		t=maxf(tune["blast"],t)
 		play("charge" if k=="storm" else "crack")
-	if hazards.size()<120: hazards.append({p=x,k=k,r=r,t=t,v=v,life=t,source=source})
+	if hazards.size()<120: hazards.append({p=x,k=k,r=r,t=t,v=v,life=t,source=source,start=x,trail=[]})
 # 次级钩只结算直接伤害，不触发新一代
 func hook(x,a,minor=false,main=false,reach=78):
 	if hooks.size()<36:
@@ -404,6 +411,7 @@ func lock_on(m):
 		pull_from=e.p
 		tug=.48
 		if e.has("i"):
+			interrupt_attack(e)
 			e.stun=tune["stun"]
 			e.resist=tune["resist"]
 			e.v=Vector2.ZERO
@@ -439,6 +447,7 @@ func release_line():
 		target.guard=0
 		target.pressure=0
 		target.open=0
+		interrupt_attack(target)
 		target.stun=.82
 		if target.i==2 and index==1 and zone==0: target.h=maxi(18,target.h)
 		target.v=Vector2.ZERO
@@ -464,7 +473,7 @@ func fishing(dt):
 			dragged={}
 		else:
 			var q=clampf((.48-tug)/.32,0,1)
-			var stop=37 if dragged.has("i") else 0
+			var stop=43 if dragged.has("i") else 0
 			var dest=pull_from.move_toward(p,minf(tune["drag"]*(1+has(21)),maxf(0,p.distance_to(pull_from)-stop)))
 			dragged.p=slide_reef(pull_from.lerp(dest,1-pow(1-q,3)),dragged.get("r",4))
 	if target:
@@ -535,6 +544,12 @@ func tension_tick(dt):
 	if anchor_age>=.36 and anchor_age-dt<.36: play("ready")
 	if anchor_age>=.36:
 		for point in strands():
+			if rig and anchor_lure<0:
+				for shot in hazards.duplicate():
+					if shot.k=="shot" and near(shot.p,p,point)<shot.r+4:
+						hazards.erase(shot)
+						fx(shot.p,"star",14,.2)
+						play("block")
 			for mob in enemies:
 				if mob.born>.28 or mob in latched: continue
 				if near(mob.p,p,point)<=mob.r+strand_width():
@@ -562,7 +577,10 @@ func snap_tether():
 	var marked=[]
 	for point in wires:
 		line_burst.append({a=p,b=point,t=.26})
-		if kind=="鳞盾" or has(26):
+		if rig and anchor_lure<0 and charged:
+			hook(point,point.direction_to(p),true,false,point.distance_to(p))
+			fx(point,"star",12)
+		if kind=="鳞盾" or rig and anchor_lure<0 or has(26):
 			for h in hazards.duplicate():
 				if h.k=="shot" and near(h.p,p,point)<45:
 					hazards.erase(h)
@@ -573,6 +591,7 @@ func snap_tether():
 			marked.append(mob)
 			var n=10+back_power()+has(4)*4
 			if kind=="穿刺": n+=int(span/12)
+			if rig and anchor_lure<0: n+=9
 			if 0 in cores: n+=6+has(10)*6
 			if kind=="引灯" and mob.lost<0: mob.open=maxf(2.1,mob.open)
 			if kind=="冰裂":
@@ -614,3 +633,12 @@ func snap_tether():
 			shake=maxf(shake,.15)
 	play("slice" if marked else "return")
 	fx(end,"foam",25)
+
+func interrupt_attack(e):
+	e.follow=false
+	e.rush=0
+	e.sweep=0
+	for h in hazards.duplicate():
+		if h.get("maker",-1)==e.uid and h.k in ["pulse","shock","smash","glob"]:
+			hazards.erase(h)
+			fx(h.p,"foam",15,.21)

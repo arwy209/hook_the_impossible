@@ -11,7 +11,9 @@ func world():
 	channels()
 	for rock in reefs: terrain(rock)
 	for w in ([] if shoal else wonders):
-		if w.core==7: spiral(w.p,77)
+		if w.core==7:
+			if enemies: current_art({k="whirl",r=106,p=w.p})
+			else: spiral(w.p,55)
 		if w.core==8: cloud(w.p,1)
 		if w.core==9:
 			dot(w.p.x,w.p.y,48,Color(.7,.7,1,.16))
@@ -40,9 +42,8 @@ func world():
 		reset()
 	for h in hazards:
 		match h.k:
-			"pull","whirl","sinkhole":
-				spiral(h.p,h.r*.66)
-				arc(h.p,h.r,RED if h.k=="whirl" else ICE,1)
+			"pull","whirl","sinkhole": current_art(h)
+			"pulse": wave_art(h)
 			"oil","ink","shock": pool_art(h)
 			"shot": pass
 			"glob":
@@ -80,13 +81,22 @@ func world():
 			var danger=Color(1,.42,.32,.84)
 			if e.has("species"):
 				if e.lost<0: tell(e)
-			elif e.i in [0,2,3,6,7,8] or e.i==11 and e.n%4==1 or e.i==14 and e.n%2==0 and e.lost!=1:
-				for j in (3 if e.i==8 else 1):
-					var a=e.p.direction_to(e.mark).rotated(.25*(j-1) if e.i==8 else 0)
-					var reach=([56,0,550,160,0,0,160,70,550,0,0,230,0,0,264])[e.i]
-					for d in range(12,reach,10):
-						if protected_by_reef(e.p+a*d,5): break
-						line(e.p+a*d,e.p+a*(d+6),danger,2)
+			elif e.get("mirror",false): muzzle(e)
+			elif e.i in [2,8]:
+				var ray=e.p.direction_to(e.mark)
+				for j in 3:
+					var r=18+fmod((tune["warn"]-e.t)*47+j*12,36)
+					arc(e.p,r,RED,3,ray.angle()-.73,ray.angle()+.73)
+					if e.i==8: arc(e.p,r,RED,3,ray.angle()+PI-.73,ray.angle()+PI+.73)
+			elif e.i in [1,7]: spine_tell(e,9 if e.i==1 else 5)
+			elif e.i==3:
+				pincer(bounds(e.p+e.p.direction_to(e.mark)*46),.76)
+			elif e.i in [0,6] or e.i==11 and e.n%4==1 or e.i==14 and e.n%2==0 and e.lost!=1:
+				charge_art(e)
+			elif e.i==5:
+				for j in 7:
+					var a=Vector2.from_angle(j*TAU/7+time*.66)
+					pixel_ray(e.p+a*14,e.p+a*(28+8*sin(j+time*11)),RED,2)
 			elif e.i in [4,10,15]:
 				if e.lost!=3:
 					arc(e.mark,41 if e.i==15 else 32,danger,2)
@@ -102,6 +112,12 @@ func world():
 					var q=e.p+Vector2.from_angle(j*TAU/6+time)*(37+e.t*22)
 					box(q.x-2,q.y-2,4,4,SUN)
 			else: arc(e.p,61 if e.i==5 else e.r+10,danger,2)
+		if e.get("rush",0)>0:
+			var tail=e.v.normalized()
+			for side in [-1,1]:
+				for j in 7:
+					var foam=e.p-tail*j*6+tail.orthogonal()*side*(e.r+j)
+					box(foam.x,foam.y,6,3,Color(RED,1-j*.11))
 		if e.get("mirror",false):
 			skipper(e.p,1.45,captain,Color("baa2e9") if e.flash<=0 else MILK)
 			merch(e.p-Vector2(0,34),echo_item,1.1)
@@ -111,7 +127,7 @@ func world():
 			for j in 16:
 				var bit=e.p+Vector2.from_angle(j*2.4)*(33+(.65-e.molt)*68)
 				box(bit.x,bit.y,6,3,Color(SUN,e.molt))
-		if e.i<11 and e.h<e.get("max_hp",LIFE[e.i]):
+		if e.get("mirror",false) and e.h<e.get("max_hp",LIFE[e.i]):
 			var y=maxf(38,e.p.y-e.r-9)
 			box(e.p.x-13,y,26,3,INK)
 			box(e.p.x-13,y,26*clampf(float(e.h)/e.get("max_hp",LIFE[e.i]),0,1),2,RED)
@@ -147,6 +163,7 @@ func world():
 		if not h.main and hooks.size()>4: col.a=.63
 		var mid=(p+h.p)*.5+Vector2(0,4*sin(clock*11+h.id))
 		if not h.minor:
+			if not h.main or anchor_set: col.a=.4
 			var path=PackedVector2Array([tip,mid,h.p])
 			draw_polyline(path,Color("09273999"),3)
 			draw_polyline(path,col,1.6)
@@ -156,6 +173,14 @@ func world():
 			for j in 4:
 				var fleck=h.p-h.a*(7+j*5)+h.a.orthogonal()*sin(clock*29+j)*5
 				box(fleck.x,fleck.y,3,3,[MILK,LILAC,ICE,SUN][h.seal_id])
+		if h.main:
+			var tangent=h.a.orthogonal()
+			var sign_dir=-1 if h.back else 1
+			var stem=h.p-h.a*11*sign_dir
+			for side in [-1,1]:
+				var end=stem-h.a*6*sign_dir+tangent*side*5
+				pixel_ray(stem,end,INK,4)
+				pixel_ray(stem,end,Color("ffda61") if h.back else Color("71ffeb"),2)
 		if h.main and h.bait>=0:
 			var spark=[ICE,Color("ffa852"),SUN,LILAC,ICE,Color("ffb8df"),MILK][h.bait%7]
 			var bead=h.p-h.a*10
@@ -256,19 +281,31 @@ func world():
 				var pos=(x+Vector2.from_angle(j*2.4)*f.r*z).round()
 				box(pos.x-1,pos.y-1,3,3,c)
 	for h in hazards:
+		if h.k=="wall": wall_art(h)
 		if h.k=="shot":
+			for j in h.get("trail",[]).size():
+				var dot_at=h.trail[j]
+				box(dot_at.x-2,dot_at.y-2,4,4,Color(RED,.65-j*.06))
 			if "电击" in h.source:
 				for j in 6:
 					var spark=h.p-h.v.normalized()*j*4
 					box(spark.x,spark.y+sin(j+time*32)*3,4,3,RED)
 			projectile(h)
 	for s in strikes: impact(s)
+	if damage_time>1.55 and impact_trace.size()==2:
+		var from=impact_trace[0]
+		var to=impact_trace[1]
+		var alpha=clampf((damage_time-1.55)*2,0,1)
+		arc(to,11+(2.15-damage_time)*19,Color(RED,alpha),3)
+		for j in 9:
+			var fleck=from.lerp(to,j/9.0)
+			box(fleck.x-2,fleck.y-2,4,4,Color(SUN,alpha))
 	if not inlet and not shoal and mode=="play" and not target and not choose(mouse):
 		for r in reefs:
 			if mouse.distance_to(r.p)<r.r: hint(r.p,["矮礁   挡敌弹，可越礁抛钩","尖礁   挡敌弹，也挡出钩","海草   敌我减速，无法挡弹"][r.get("kind",0)])
 func hint(x,t):
 	var y=clampf(x.y-46 if x.y>105 else x.y+53,56,298)
-	var w=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+18
+	var w=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+18
 	var l=clampf(x.x-w/2,4,636-w)
 	box(l,y-14,w,20,INK)
 	label(l+w/2,y,t,11,SUN,true)
@@ -644,7 +681,14 @@ func fish_view():
 			box(end.x-3,end.y-12,6,11,MILK)
 			box(end.x-3,end.y-12,6,6,RED)
 	if catch_id<0:
-		if ttl<=0: hint(Vector2(320,335),"左键选一处下钩    ·    只能带走一件" if inlet else "左键下钩")
+		if ttl<=0:
+			var guide="钓鱼可以学新招，捞装备能用三钩拦弹   ·   只能选一处"
+			for spot in shoal:
+				if spot.p.distance_to(mouse)>40: continue
+				if spot.get("sign_id","")=="wreck": guide="金属反光    捞起一件装备。空钩收线能射出三钩，拦截敌弹"
+				elif spot.rough: guide="水下在冒泡    鱼饵能改变攻击，动静也会引来敌人"
+				else: guide="平静水纹    挂上鱼饵改变攻击，也能把鱼留下来吃或卖"
+			hint(Vector2(320,335),guide if inlet else "左键下钩")
 		return
 	if bite_hold:
 		var x=shoal[catch_id].p
@@ -717,11 +761,12 @@ func terrain(rock):
 	reset()
 func pool_art(h):
 	var safe=h.k=="ink"
-	var active=not safe and h.life-h.t>=(.64 if h.k=="shock" else .22) and not h.get("spent",false)
+	var active=not safe and h.life-h.t>=(.64 if h.k=="shock" else tune["oil"]) and not h.get("spent",false)
 	var c=ICE if safe else (Color("ff594b") if active else Color("cf91ac"))
 	if h.k=="shock":
 		for j in 9:
 			var a=Vector2.from_angle(j*TAU/9+time*.6)
+			if screened(h.p,h.p+a*h.r): continue
 			var b=h.p+a*h.r*.58+a.orthogonal()*sin(j+time*32)*11
 			pixel_ray(h.p,b,c,2)
 			pixel_ray(b,h.p+a*h.r,MILK if active else c,2)
@@ -734,6 +779,7 @@ func pool_art(h):
 	for j in n:
 		var a=Vector2.from_angle(TAU*j/n)
 		var x=(h.p+a*r).round()
+		if h.k=="shock" and screened(h.p,x): continue
 		box(x.x-2,x.y-1,4,3,c)
 		if j%3==0:
 			var u=(h.p+a*(r*.62+sin(clock*3+j)*4)).round()
@@ -752,6 +798,21 @@ func pool_art(h):
 			line(x+a.orthogonal()*4,x-a*4,c,2)
 			line(x-a.orthogonal()*4,x-a*4,c,2)
 func projectile(h):
+	if "棘" in h.source or "回旋" in h.source or "毒牙" in h.source:
+		var a=h.v.normalized()
+		var q=h.p.round()
+		for j in range(-4,5):
+			var center=q+a*j*1.6
+			var side=a.orthogonal()*(4-abs(j)*.82)
+			line(center-side,center+side,Color("58172f"),4)
+			line(center-side,center+side,RED,2)
+		line(q-a*4,q+a*6,MILK,2)
+		return
+	if "气泡" in h.source:
+		draw_circle(h.p,h.r,Color("872d56"))
+		arc(h.p,h.r,RED,3)
+		arc(h.p,h.r-3,MILK,2,PI,PI*1.5)
+		return
 	at(h.p.round(),h.r*.25)
 	for k in 6:
 		box(-k,-6+k,2*k+1,1,Color("591437"))
@@ -768,19 +829,16 @@ func tell(e):
 	if id in [2,7,6,9]:
 		arc(e.mark if id in [6,9] else e.p,[77,87,41,32][[2,7,6,9].find(id)],RED,2)
 		return
-	if id==1:
-		for j in 8:
-			var v=Vector2.from_angle(j*TAU/8+time+e.t)
-			pixel_ray(e.p+v*14,e.p+v*32,RED,2)
+	if id in [0,4,5]:
+		charge_art(e)
 		return
-	for j in (7 if id==8 else 3 if id in [10,11] else 1):
-		var ray=a.rotated((j-3)*.29 if id==8 else (j-1)*.38 if id==11 else 0.0)
-		var start=e.p+a.orthogonal()*36*(j-1) if id==10 else e.p
-		for k in range(16,105 if id==0 or id==5 else 208,13):
-			var q=start+ray*k
-			if protected_by_reef(q,4): break
-			box(q.x,q.y,4,3,RED)
-	if id==5: pixel_ray(e.p+a*90,e.p+a*90+a.orthogonal()*85,RED,2)
+	if id==1:
+		spine_tell(e,8)
+		return
+	if id in [3,8,10,11]:
+		muzzle(e)
+		return
+
 func shallows():
 	# Broken caustics and submerged rock shelves, kept outside the casting lanes.
 	for side in [-1,1]:
@@ -806,3 +864,96 @@ func shallows():
 		if direction<0: x=640-x
 		box(x-4,y,10,3,Color("10355366"))
 		box(x-6*direction,y-1,2,5,Color("10355366"))
+
+func current_art(h):
+	var c=Color("ff795b") if h.k=="whirl" else Color("5de6c5") if h.k=="pull" else Color("83b5fc")
+	for arm in 3:
+		for j in 9:
+			var u=fmod(j/9.0+time*.9,1)
+			var point=h.p+Vector2.from_angle(arm*TAU/3+u*2.65-time*1.55)*h.r*(1-u*.82)
+			box(point.x-2,point.y-1,5,2,Color(c,.65))
+			if j%3==0: box(point.x,point.y-2,3,1,Color(MILK,.64))
+	for j in 6: arc(h.p,h.r,Color(c,.55),1,j*PI/3,j*PI/3+.44)
+func wave_art(h):
+	var radius=h.r*(1-h.t/h.life)
+	var old=Vector2.INF
+	for j in 49:
+		var ray=h.v.rotated(-.73+1.46*j/48)
+		var end=(h.p+ray*radius).round()
+		if screened(h.p,end):
+			old=Vector2.INF
+			continue
+		var tip=end+ray*round(3*sin(j*2.8+time*28))
+		if old!=Vector2.INF:
+			line(old,tip,Color("661037"),7)
+			line(old,tip,RED,5)
+			line(old,tip,MILK,2)
+		if j%4==0: box(end.x-ray.x*9,end.y-ray.y*9,3,3,SUN)
+		old=tip
+func spine_tell(e,count):
+	var a=e.p.direction_to(e.mark)
+	for j in count:
+		var v=a.rotated(TAU*j/count)
+		var end=e.p+v*(e.r+18-12*e.t)
+		pixel_ray(e.p+v*e.r,end,RED,4)
+		box(end.x-2,end.y-2,4,4,MILK)
+func muzzle(e):
+	var a=e.p.direction_to(e.mark)
+	var x=e.p+a*(e.r+5)
+	for j in 5:
+		var q=x+Vector2.from_angle(j*TAU/5+time*5)*(5+13*e.t)
+		box(q.x-2,q.y-2,4,4,RED)
+	sparkle(x,5+2*sin(time*21),SUN)
+func charge_art(e):
+	var a=e.p.direction_to(e.mark)
+	var reach={0:56,6:177,11:208,14:242}.get(e.i,130)
+	if e.has("species"): reach={0:95,4:190,5:124}.get(e.species,reach)
+	var end=e.p
+	for d in range(8,reach,5):
+		if protected_by_reef(e.p+a*d,e.r): break
+		end=e.p+a*d
+	for j in 3:
+		var pos=e.p.lerp(end,fmod(j*.333+time*1.8,1))
+		for side in [-1,1]:
+			var wing=pos-a*7+a.orthogonal()*side*6
+			pixel_ray(wing,pos,Color("741c33"),5)
+			pixel_ray(wing,pos,Color("ff925b"),2)
+	for side in [-1,1]:
+		var offset=a.orthogonal()*side*(e.r+4)
+		line(e.p+offset,end+offset,Color(RED,.45),2)
+
+func wall_art(h):
+	var side=signf(h.v.x)
+	var charging=h.life-h.t<=.88
+	var x=h.p.x
+	if x<0 or x>640: return
+	for y in range(42,313,4):
+		if wave_safe(h,Vector2(x,y)): continue
+		var ripple=round(4*sin(y*.15+clock*11))
+		var front=x+ripple
+		var width=12+round(5*sin(y*.21+time*6)+5*cos(y*.12-time*9))
+		for j in 6:
+			var dx=round(3+width*j*.34)
+			box(front-side*dx-3,y,6,4,Color(.07,.19,.39,.78-j*.1))
+			if j==1 or (y/4+j)%5==0:
+				box(front-side*dx-2,y,5,2,Color("58c2d2ad"))
+		if y%20==2:
+			for k in 5:
+				var crest=front-side*(5+k*3)
+				box(crest,y+round(sin(k*.92)*6),4,3,Color("b4f3eb"))
+		box(front-5,y,11,4,Color("801f42"))
+		box(front-3,y,7,4,Color("ff774e"))
+		box(front-1,y,3,3,MILK)
+		var foam=front-side*(9+4*sin(clock*16+y))
+		box(foam,y,4,2,RED)
+	for k in [-1,1]:
+		var edge=h.p+Vector2(0,k*h.r)
+		for j in 4:
+			var pt=edge+Vector2(side*(10+j*12),0)
+			box(pt.x-3,pt.y,6,2,ICE)
+	if charging:
+		for y in range(58,310,37):
+			if wave_safe(h,Vector2(x,y)): continue
+			var q=Vector2(x+side*(13+fmod(clock*40,28)),y)
+			for k in [-1,1]: pixel_ray(q,q+Vector2(-side*6,k*5),RED,3)
+		hint(Vector2(320,112),"巨浪将至   穿过缺口，或躲到礁石背后")

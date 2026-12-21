@@ -8,6 +8,16 @@ func fan(e,count,angle):
 	var aim_at=e.p.direction_to(e.mark)
 	for j in count: field(e.p,"shot",4,4,aim_at.rotated((j-(count-1)*.5)*angle)*tune["fan"],MOB[e.i]+"扇射")
 func attack(e):
+	var old_size=hazards.size()
+	perform_attack(e)
+	for j in range(old_size,hazards.size()):
+		var h=hazards[j]
+		h.maker=e.uid
+		if h.k=="glob": h.source=enemy_name(e)+"墨池"
+		if h.k=="smash" and not h.source: h.source=enemy_name(e)+("咬合" if e.i==14 else "拍击" if e.i==12 else "重砸")
+		if h.k=="shock" and not h.source: h.source=enemy_name(e)+"放电"
+		if h.k=="storm" and not h.source: h.source=enemy_name(e)+"落雷"
+func perform_attack(e):
 	var i=e.i
 	if e.get("mirror",false):
 		e.t=1.95
@@ -19,7 +29,7 @@ func attack(e):
 			var source="影船 · "+ITEMS[echo_item][1]
 			var count=2 if echo_item==0 else 5 if echo_item in [1,45] else 3
 			if echo_item in [9,10,51]: field(e.mark,"storm",39,1.28)
-			if echo_item in [21,46]: e.v=aim*343
+			if echo_item in [21,46]: rush(e,aim,343)
 			if echo_item in [19,44,49]:
 				for j in 8: field(e.p,"shot",4,4,aim.rotated(j*PI*.25)*105,source)
 			else:
@@ -27,7 +37,7 @@ func attack(e):
 					var angle=(j-(count-1)*.5)*(.35 if count==2 else .27)
 					field(e.p,"shot",7 if echo_item in [4,6,36] else 5,4,aim.rotated(angle)*135,source)
 			if echo_item in [23,47,55]: e.t=1.32
-		else: e.v=e.p.direction_to(e.mark)*530
+		else: rush(e,e.p.direction_to(e.mark),530)
 		return
 	play("roar" if i>=11 else ["bite","spine","zap","crack","inkjet","charge","bite","spine","zap","crack","inkjet"][i])
 	var a=e.p.direction_to(e.mark)
@@ -40,12 +50,15 @@ func attack(e):
 	if e.has("species"):
 		if e.lost>=0: return
 		match e.species:
-			0: e.v=a*540
-			1: ring(e.p,8,73,"海胆飞棘")
-			2: field(e.p,"shock",77,1.12)
-			3: field(e.p,"shot",7,2,a*237,"枪虾气泡")
-			4: e.v=a*1070
-			5: e.v=a*690; e.sweep=1
+			0: rush(e,a,540)
+			1: spines(e,8,79,"海胆飞棘")
+			2: field(e.p,"shock",77,1.12,Vector2.ZERO,"电鳐放电")
+			3: field(e.p,"shot",8,2,a*180,"枪虾气泡")
+			4: rush(e,a,1070)
+			5:
+				rush(e,a,690)
+				e.sweep=0 if e.get("follow",false) else 1
+				e.follow=false
 			6: squid(e.p,e.mark,41); e.v=-a*360
 			7: field(e.p,"whirl",87,2.4)
 			8:
@@ -58,20 +71,25 @@ func attack(e):
 				for side in [-1,0,1]: field(e.p,"shot",5,3,a.rotated(side*.38)*156,"海蛇毒牙")
 		return
 	if charter==3 and i>=11: field(bounds(CENTER*2-e.mark),"smash",35,1.35)
+	if i>=11 and k==2 and e.lost!={11:6,12:7,13:5,14:1,15:3,16:7}.get(i,-2):
+		breaker_wave(e)
 	if i>=11: e.t=[tune["period1"],tune["period2"],tune["period3"]][stage]+rng.randf()*.2
 	if e.lost<0 and parts_for(i):
 		e.open=tune["window"]
 		play("open")
 	match i:
-		0: e.v=a*290
+		0: rush(e,a,290)
 		1:
-			if e.lost<0: ring(e.p,9,67)
+			if e.lost<0: spines(e,9,86,"河豚棘刺")
 		2,8:
 			if e.lost<0:
-				for j in (3 if i==8 else 1): field(e.p,"shot",6,3,a.rotated((j-1)*.25 if i==8 else 0)*184,"雷暴电鳗电击" if i==8 else "电鳗电击")
+				pulse(e,a,214 if i==2 else 264)
+				if i==8: pulse(e,-a,190)
 				play("zap")
 		3,6:
-			if e.lost<0 or i==3: e.v=a*810
+			if i==3:
+				field(bounds(e.p+a*46),"smash",36,.83,Vector2.ZERO,"铁甲蟹夹击")
+			elif e.lost<0: rush(e,a,960)
 		4,10:
 			if e.lost<0:
 				squid(e.p,e.mark,32)
@@ -80,15 +98,16 @@ func attack(e):
 					e.p=slide_reef(CENTER*2-e.p,e.r)
 		5:
 			if e.lost<0: field(e.p,"shock",61,.88)
-		7: e.v=a*360
+		7:
+			if e.lost<0: spines(e,5,96,"海星回旋刺")
 		9,11:
 			if (i==9 or k==0) and e.lost!=6:
 				field(e.mark,"smash",48,.72)
 				if i==9 or rage: field(e.mark+Vector2(63,0),"smash",44,1.2)
-			elif k==1: e.v=a*1160
+			elif k==1: rush(e,a,1160)
 			elif k==3 and enemies.size()<6: spawn(3,bounds(e.p+Vector2(42,0)))
-			else: ring(e.p,14,95,"寄居蟹环射")
-			if i==11 and rage and k!=1: fan(e,3+2*(stage-1),.32)
+			elif k!=2: ring(e.p,14,95,"寄居蟹环射")
+			if i==11 and rage and k not in [1,2]: fan(e,3+2*(stage-1),.32)
 			if i==11 and stage==2 and k==1 and e.lost!=6: field(e.mark,"smash",40,.93)
 		13:
 			if e.lost!=5 and k%2==0:
@@ -96,7 +115,7 @@ func attack(e):
 			if e.lost!=0 and not sky&1: field(e.mark,"storm",34,1.35)
 			if k%2 or rage: fan(e,3+stage*2,.37)
 		14:
-			if k%2==0 and e.lost!=1: e.v=a*1330
+			if k%2==0 and e.lost!=1: rush(e,a,1330)
 			else:
 				e.v=a.orthogonal()*540
 				if e.lost not in [1,6]: field(e.mark,"smash",34,1.0)
@@ -137,15 +156,22 @@ func foes(dt):
 	for e in enemies.duplicate():
 		e.flash-=dt
 		e.molt=e.get("molt",0.0)-dt
-		if e.get("sweep",0)>0 and e.v.length()<210:
-			e.v=e.v.orthogonal().normalized()*530
+		if e.get("sweep",0)>0 and e.v.length()<210 and e.stun<=0:
+			e.mark=e.p+e.v.orthogonal().normalized()*120
+			e.v=Vector2.ZERO
+			e.t=.67
+			e.follow=true
+			e.rush=0
 			e.sweep=0
 		e.guard-=dt
 		e.born-=dt
 		if e.born>0: continue
 		e.resist-=dt
 		e.stun-=dt
-		if e.stun>0: continue
+		if e.stun>0:
+			e.rush=0
+			e.sweep=0
+			continue
 		e.open-=dt
 		e.ice-=dt
 		if e.bleed>0:
@@ -161,15 +187,24 @@ func foes(dt):
 			e.t=minf(e.t,1.05)
 			fx(e.p,"star",60,.44)
 			play("bolt")
-		if e.t>tune["warn"]:
+		if e.t>tune["warn"] and not e.get("follow",false):
 			e.mark=p
 			if e.t-dt<=tune["warn"]: play("snarl" if e.i in [0,3,6,7,11,14] else "warn")
 		e.t-=dt
 		if e.t<=0: attack(e)
+		e.rush=maxf(0.0,e.get("rush",0.0)-dt)
 		var a=e.p.direction_to(p)
 		var s=mob_speed[e.i]
 		if e.i<11: s*=1+zone*tune["mobrate"]
 		if e.i in [2,4,8,10,12,13,15,16] and e.p.distance_to(p)<135: a=a.orthogonal()
+		if e.i<11 and not e.get("mirror",false):
+			var dist=e.p.distance_to(p)
+			var side=1 if e.uid%2 else -1
+			if e.i==6 and dist<145: a=(a.orthogonal()*side-a*.26).normalized(); s*=1.7
+			elif e.i==3 and dist>64: a=(a*.75+a.orthogonal()*side*.66).normalized(); s*=1.5
+			elif e.i in [4,10] and dist<100: a=-e.p.direction_to(p)
+			elif e.i==5: a=(a+Vector2(cos(time*2+e.uid),sin(time*2+e.uid))*.78).normalized()
+			elif e.i==0 and dist>78: a=a.rotated(sin(time*4+e.uid)*.76)
 		if e.t<tune["warn"] or e.t>3.5: s=0
 		if e==target:
 			a=e.p.direction_to(p)
@@ -180,15 +215,29 @@ func foes(dt):
 			var n=rock.p.direction_to(e.p)
 			if e.p.distance_to(rock.p)<rock.r+e.r+6 and a.dot(n)<-.15:
 				a=n.orthogonal()*(1 if n.orthogonal().dot(a)>=0 else -1)+n*.12
-		e.p=slide_reef(e.p+(a*s*kelp(e.p)*(.32 if e.ice>0 else 1.0)+e.v)*dt,e.r)
+		var next=e.p+(a*s*kelp(e.p)*(.32 if e.ice>0 else 1.0)+e.v)*dt
+		if e.rush>0 and protected_by_reef(next,e.r):
+			e.rush=0
+			e.sweep=0
+			e.stun=.95
+			e.open=1.85 if e.lost<0 else 0
+			e.v=-e.v.normalized()*75
+			e.t=maxf(e.t,1.25)
+			fx(e.p,"star",30,.36)
+			play("crack")
+			hit(e,18 if e.i<11 else 36)
+			continue
+		e.p=slide_reef(next,e.r)
 		e.v*=exp(-5.2*dt)
 		var gap=p.distance_to(e.p)-e.r
 		if gap>15: e.touching=false
 		if gap<6:
 			var normal=e.p.direction_to(p)
 			if normal==Vector2.ZERO: normal=Vector2.RIGHT
-			if not e.get("touching",false) and time>=e.get("touch_at",0.0):
-				hurt(enemy_name(e)+("冲撞" if e.v.length()>150 else "接触"),2 if e.i>=11 and e.v.length()>200 else 1,e.p)
+			if e.rush>0 and e!=target and e!=dragged and time>=e.get("touch_at",0.0):
+				hurt(enemy_name(e)+"冲撞",2 if e.i>=11 else 1,e.p)
+				e.rush=0
+				e.sweep=0
 				e.touch_at=time+tune["touch"]
 				e.touching=true
 				e.v=-normal*167
@@ -213,20 +262,45 @@ func foes(dt):
 						fx(bolt.p,"foam",8,.18)
 		hazards=hazards.filter(func(h):return h.t>0)
 	for h in hazards.duplicate():
+		if h.k=="wall":
+			var old=h.p.x
+			h.t-=dt
+			if h.life-h.t>.88: h.p+=h.v*dt
+			if not h.spent and absf(h.p.x-p.x)<10 and not wave_safe(h,p):
+				var before=hp
+				hurt(h.source,1,Vector2(old,p.y))
+				if hp<before: impact_note="走浪墙的缺口，或躲到礁石背面"
+				h.spent=true
+			if h.t<=0: hazards.erase(h)
+			continue
+		if h.k=="shot":
+			if "回旋" in h.source: h.v=h.v.rotated(dt*1.32)
+			elif "棘刺" in h.source or "飞棘" in h.source: h.v=h.v.rotated(.26*dt)
+			h.trail.push_front(h.p)
+			if h.trail.size()>10: h.trail.pop_back()
 		h.t-=dt
 		h.p+=minf(dt,maxf(0,h.t+dt))*h.v
 		var d=p.distance_to(h.p)
 		match h.k:
 			"shot":
 				if protected_by_reef(h.p,h.r): h.t=0; fx(h.p,"foam",9,.18)
-				elif d<h.r+7: hurt(h.source,1,h.p-h.v); h.t=0
+				elif d<h.r+6 and h.life-h.t>.115:
+					var before=hp
+					hurt(h.source,1,h.start)
+					if hp<before: impact_trace=[h.trail.back(),p]
+					h.t=0
+			"pulse":
+				var radius=h.r*(1-h.t/h.life)
+				if absf(d-radius)<8 and absf(h.v.angle_to(h.p.direction_to(p)))<=.73 and not screened(h.p,p) and not h.get("spent",false):
+					h.spent=true
+					hurt(h.source,1,h.p)
 			"glob":
-				if h.t<=0: field(h.p,"oil",h.r,1.38); play("foam")
+				if h.t<=0: field(h.p,"oil",h.r,1.38,Vector2.ZERO,h.source); play("foam")
 			"oil","shock":
 				var active=h.life-h.t
-				if active>=(.64 if h.k=="shock" else tune["oil"]) and d<h.r and not h.get("spent",false):
+				if active>=(.64 if h.k=="shock" else tune["oil"]) and d<h.r and not h.get("spent",false) and (h.k=="oil" or not screened(h.p,p)):
 					h.spent=true
-					hurt("章鱼墨池" if h.k=="oil" else "水母放电",1,h.p)
+					hurt(h.source if h.source else "章鱼墨池" if h.k=="oil" else "水母放电",1,h.p)
 			"ink":
 				for e in enemies:
 					if e.p.distance_to(h.p)<h.r: e.ice=.5
@@ -247,3 +321,31 @@ func attract(x,r,dt,hostile):
 	if hostile and p.distance_to(x)<r: p=slide_reef(p.move_toward(x,58*dt),9)
 	for e in enemies:
 		if e.p.distance_to(x)<r: e.p=slide_reef(e.p.move_toward(x,(38 if hostile else 103*(1+has(21)))*dt),e.r)
+func rush(e,a,force):
+	e.v=a*force
+	e.rush=.44
+	e.depart=e.p
+func screened(start,end):
+	for rock in reefs:
+		if rock.get("kind",0)!=2 and near(rock.p,start,end)<rock.r: return true
+	return false
+func pulse(e,a,radius):
+	field(e.p,"pulse",radius,radius/156.0,a,enemy_name(e)+"电波")
+func spines(e,count,speed_value,source):
+	var a=e.p.direction_to(e.mark)
+	for j in count:
+		var ray=a.rotated(TAU*j/count)
+		field(e.p,"shot",5,3.35,ray*speed_value,source)
+
+func breaker_wave(e):
+	if hazards.size()>=115 or hazards.any(func(h):return h.k=="wall"): return
+	var side=1 if p.x>320 else -1
+	var gap=clampf(p.y+(76 if p.y<177 else -76),83,269)
+	field(Vector2(16 if side>0 else 624,gap),"wall",37-phase(e)*3,5.45,Vector2(side*(145+phase(e)*13),0),enemy_name(e)+"掀起的巨浪")
+	hazards.back().spent=false
+func wave_safe(h,q):
+	if absf(q.y-h.p.y)<h.r: return true
+	for rock in reefs:
+		if rock.get("kind",0)==2: continue
+		if absf(q.y-rock.p.y)<rock.r and (q.x-rock.p.x)*signf(h.v.x)>0: return true
+	return false

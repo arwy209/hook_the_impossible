@@ -26,8 +26,15 @@ func button(x,y,w,t,id,h=24,active=false):
 		for j in [-1,1]:
 			var q=Vector2(x+w*.5+j*(w*.5-7),y+h*.5)
 			sparkle(q,3,NIGHT)
-	label(x+w*.5,y+h*.5+4,t,11 if h<27 else 13,NIGHT if focus else PAPER,true)
+	fit_label(x+w*.5,y+h*.5+4,t,w-15,NIGHT if focus else PAPER,true)
 	buttons.append([r,str(id)])
+func fit_label(x,y,t,w,col,center=false):
+	var sz=12
+	while sz>8 and font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x>w: sz-=1
+	if sz<12: sz=mini(9,sz)
+	var q=Vector2(x,y)
+	if center: q.x-=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x*.5
+	draw_string(font,q.round(),t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,col)
 func panel(t):
 	box(0,0,640,360,Color(.025,.03,.09,.76))
 	plate(57,19,526,322,Color("090e20"))
@@ -76,35 +83,35 @@ func hud():
 			plate(15,12,292,44)
 			merch(Vector2(38,34),start_item,1.1)
 			label(59,30,ITEMS[start_item][1],12,SUN)
-			label(59,46,ITEMS[start_item][2],10,PAPER)
+			fit_label(59,46,ITEMS[start_item][2],241,PAPER)
 			if dock_find>=0:
 				plate(410,12,215,44)
 				merch(Vector2(431,35),dock_find,1.0)
 				label(452,30,ITEMS[dock_find][1],12,SUN)
-				label(452,46,"沉船打捞  ·  暂无活饵",10,PAPER)
+				label(452,46,"空钩收线时发射三钩并拦弹",10,PAPER)
 			if lure()>=0 and catch_flash<=0:
 				plate(410,12,215,44)
 				minnow(Vector2(431,35),lure())
 				label(452,30,fish_name(equipped),12,ICE)
-				label(452,46,LURES[lure()],10,PAPER)
+				fit_label(452,46,LURES[lure()],168,PAPER)
 		return
 	if room.clear and room.spots.any(func(f):return mouse.distance_to(f.p)<40) and catch_id<0 and ttl<=0:
 		hint(Vector2(320,320),"左键下钩    右键直接深钓")
 	if not inlet and index!=11:
 		plate(156,8,152,23)
-		label(232,24,"B  "+(BUILDS[lure()]+"  %d/3"%build_stage(lure()) if lure()>=0 else "未挂活饵"),10,ICE,true)
+		label(232,24,"B  "+(BUILDS[lure()]+"  %d/3"%build_stage(lure()) if lure()>=0 else "剪网  三钩拦弹" if rig else "未挂鱼饵"),10,ICE,true)
 		plate(315,8,118,23)
 		label(322,24,"%d / 6    %s"%[zone+1,SEAS[zone]],11,PAPER)
-		if feast>0 or bonus_casts>0: label(440,24,"过载 %d"%feast if feast else "爆钩 %d"%bonus_casts,10,SUN)
+		if feast>0 or bonus_casts>0: label(440,24,"强化剩%d投"%feast if feast else "爆炸剩%d投"%bonus_casts,10,SUN)
 	if index==11 and not inlet:
 		plate(464,7,82,23)
 		label(505,23,"B "+(fish_name(equipped) if lure()>=0 else "背包"),10,ICE,true)
 	if room.kind=="渔场" and room.spots and not shoal and ttl<=0 and not room.spots.any(func(f):return f.p.distance_to(mouse)<40):
 		hint(Vector2(320,323),"潮间带     选一处落钩，其他水纹会消散")
-	if enemies and not target and (ttl<=0 or anchor_set):
+	if enemies and not target and (ttl<=0 or anchor_set) and (net_used==0 or anchor_set or anchor_wait>0 or age<3):
 		var hot=anchor_set and anchor_age>=.36
 		plate(190,288,260,22,Color("09182cda"))
-		var help="长按左键   横移圈住敌人再松开" if net_used==0 else "Shift   "+technique(lure())+"    "+tether_tip()
+		var help="长按左键，横移扫过敌人再松手" if net_used==0 else "Shift   "+technique(lure())+"    "+tether_tip()
 		if anchor_set: help=technique(anchor_lure)+"   扫过 %d    松手收线"%latched.size() if hot else "绷紧鱼线…"
 		elif anchor_wait>0: help=technique(lure())+"   %.1f"%anchor_wait
 		label(320,303,help,10,SUN if hot else ICE,true)
@@ -114,8 +121,10 @@ func hud():
 		for j in 7:
 			draw_rect(Rect2(j*3,j*3,640-j*6,360-j*6),Color(1,.15,.1,(7-j)*strength*.0014*config["闪光"]),false,3)
 		if damage_time>0:
-			box(14,38,188,21,INK)
-			label(21,52,"−%d  %s  ·  剩余 %d 血"%[damage_amt,cause,hp],11,RED)
+			box(14,37,236,37,INK)
+			box(14,37,3,37,RED)
+			fit_label(23,52,"%s   失去%d点生命"%[cause,damage_amt],220,RED)
+			label(23,68,impact_note,10,PAPER)
 			if damage_dir.length()>0:
 				var q=p+damage_dir*26
 				poly_arrow(q,damage_dir)
@@ -141,9 +150,9 @@ func hud():
 	box(112,326,1,20,BRASS)
 	label(120,334,"Q 药" if med else "B",10,PAPER)
 	label(120,346,"+2 血" if med else "鱼舱",9,ICE if med else BRASS)
-	if mouse.y>=319 and mouse.x<165: hint(Vector2(127,307),"清场 +1 爪  ·  "+PAW_HELP[paw_id])
+	if mouse.y>=319 and mouse.x<165: hint(Vector2(127,307),"每清一间战斗房充一格   "+PAW_HELP[paw_id])
 	if counter and not inlet and not shoal:
-		var cy=74 if damage_time>0 or hp<=2 else 49
+		var cy=90 if damage_time>0 or hp<=2 else 49
 		plate(11,cy-12,174,17,Color("101d32dc"))
 		label(18,cy,"反钓 ×%d  ·  亮金时右键落点"%counter,10,SUN)
 	plate(471,320,157,32)
@@ -197,24 +206,26 @@ func cargo_view():
 		buttons.append([Rect2(85,y,179,35),"fish"+str(i)])
 	if basket:
 		var id=basket[selected_fish]
-		label(282,84,LURES[id],11,SUN)
-		if fish_mark(selected_fish): label(282,188,SIGN_INFO[fish_mark(selected_fish)],10,SUN)
-		label(282,104,synergy(id) if synergy(id) else CORE[PAIRS[id]]+" · "+COMBO[id],10,ICE if paired(id) else BRASS)
-		button(282,117,126,"已挂钩" if selected_fish==equipped else "换上活饵","equip",24,selected_fish==equipped)
+		fit_label(282,84,LURES[id],268,SUN)
+		if fish_mark(selected_fish): fit_label(282,188,SIGN_INFO[fish_mark(selected_fish)],264,SUN)
+		fit_label(282,104,"绷线   "+NET_TIP[id],271,ICE)
+		button(282,117,126,("卸饵用三钩" if rig else "已挂钩") if selected_fish==equipped else "换上活饵","equip",24,selected_fish==equipped)
 		button(416,117,138,"消耗 · "+bait_text(id),"bait")
 		button(282,148,126,("卖出 " if room.kind=="商店" else "鱼市可卖 ")+"%d 金"%price_fish(id),"sell")
 		if id in [4,5,6] and id+22 not in bag:
 			button(416,148,138,"锻造 "+ITEMS[id+22][1]+" −%d金"%tune["forgeprice"],"forge")
-			label(282,191,ITEMS[id+22][2],10,ICE)
-		label(282,210,"食用 +%d伤×%d投   ·   %s %d/3"%[tune["buff"],tune["eat"],BUILDS[id]+(" ★" if id in profile.recipes else ""),build_stage(id)],9,BRASS)
+			if not fish_mark(selected_fish) or Rect2(416,148,138,24).has_point(mouse):
+				box(279,174,278,22,NIGHT)
+				fit_label(282,190,ITEMS[id+22][2],263,ICE)
+		label(282,210,"吃掉后，接下来%d投的主钩多造成%d点伤害"%[tune["eat"],tune["buff"]],9,BRASS)
 		var names=KITS[id].map(func(n):return ITEMS[n][1])
-		label(320,289,"三件联动   "+CORE[PAIRS[id]]+" + 任一  "+" / ".join(names)+"   →   "+FINISHERS[id],9,SUN if build_stage(id)==3 else ICE,true)
+		fit_label(320,287,"搭配"+CORE[PAIRS[id]]+"和以下任一装备，可"+FINISHERS[id]+"    "+" / ".join(names),470,SUN if build_stage(id)==3 else ICE,true)
 		button(461,195,93,"确认放流" if release_slot==selected_fish and ttl>0 else "放流","free",21)
 	else:
-		label(282,121,"点水纹钓鱼，第一尾自动挂上鱼钩。",12,PAPER)
+		label(282,121,"卸下鱼饵可用三钩拦弹。" if rig else "点水纹钓鱼，第一尾自动挂上鱼钩。",12,PAPER)
 		label(282,149,"夺走敌人能力，清场后找回逃散的鱼群。",11,ICE)
 	label(86,234,"装备  ◆0–4 品质   /   本局常驻",10,PAPER)
-	label(396,234,"夺取   /   配对只耗 2 格",10,PAPER)
+	label(396,234,"夺取匹配能力只需2格",10,PAPER)
 	for i in bag.size():
 		var q=Vector2(97+i%16*18,250+20*int(i/16))
 		merch(q,bag[i],.73)
@@ -329,12 +340,13 @@ func journal():
 	for j in 6:
 		var count=lists[j].filter(func(n):return n in profile.seen).size()
 		button(74+j*82,72,80,["生物","能力","道具","鱼获","船长","海域"][j]+" %d/%d"%[count,lists[j].size()],"section"+str(j),22,section==j)
+	var detail=""
 	var entries=lists[section]
 	for j in 10:
 		var i=page*10+j
 		if i>=entries.size(): break
 		var x=100+j%2*245
-		var y=118+int(j/2)*35
+		var y=115+int(j/2)*34
 		var q=Vector2(x,y)
 		plate(x-18,y-15,234,31,Color("222640"))
 		var flag=[mob_flag(i),core_flag(i),item_flag(i),"",{1:"ink",2:"deep"}.get(i,""),{1:"deep",6:"market"}.get(i,"")][section]
@@ -359,18 +371,32 @@ func journal():
 			4: skipper(q,.57,i); line2=["随机装备","铅制鱼坠","高速卷线轮"][i]
 			5: paint("mark_wave",q)
 		label(x+22,y-1,entries[i],11,PAPER)
-		label(x+22,y+11,line2,9,ICE)
+		var summary=line2
+		while summary.length()>1 and font.get_string_size(summary,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x>177: summary=summary.left(-1)
+		label(x+22,y+11,summary+("…" if summary!=line2 else ""),9,ICE)
+		if Rect2(x-18,y-15,234,31).has_point(mouse): detail=FIELD_GUIDE[i] if section==0 else LURES[i] if section==3 else line2
+	if detail:
+		plate(68,270,502,23,INK)
+		fit_label(320,286,detail,490,SUN,true)
 	if pages()>1:
-		button(85,294,103,"上一页","prev")
-		button(450,294,103,"下一页","next")
-	button(239,294,162,"返回    %d / %d"%[page+1,pages()],"back")
+		button(85,301,103,"上一页","prev")
+		button(450,301,103,"下一页","next")
+	button(239,301,162,"返回    %d / %d"%[page+1,pages()],"back")
+const FIELD_GUIDE=["蓄力后向前扑咬。横移或把它引向礁石。","鼓起身体后射出弯曲的棘刺。离远些从缝里穿过去。","朝锁定的方向放出扇形电波。躲到礁石背面。","抬钳后夹击前方水面。绕到它身后。","墨团落水后才会伤人。趁还没冒泡驶出去。","触须亮起后向四周放电。离开它身边的水域。","锁定船位后直冲。让它撞礁，再趁眩晕收线。","旋转抛出五枚弯刺，死后还会分裂。","同时向前后放电。留在它侧面。","连续砸击两处水面。别沿着第二处落点躲。","在两侧同时喷墨，随后换位。往侧边走。","躲开蟹钳，诱它撞礁。巨浪可以从缺口穿过。","落雷封路后会掀浪。提前找好退路。","在你身边布下电场。趁合围前穿出缺口。","冲撞时两翼也会被咬。别只挪一小步。","镜像会发射飞刺，注意船另一侧的水面。","漩涡把船拉向雷区。逆着吸力往外开。","短距离扑向船头。横移躲开。","向周围射出八根弯刺。拉开距离找空隙。","身体周围会通电。先退到远处。","射出一颗大气泡。礁石能挡住它。","冲锋距离长。朝侧面躲。","冲完会转向再撞一次。等第二次冲完再靠近。","喷墨后向后逃。绕开墨池追它。","漩涡只会把你拉近。小心附近的敌人。","向前散射七根棘刺。绕到身后。","先把船往里吸，再合嘴。立刻向外加速。","从两翼发射两排飞弹。中间留有空隙。","吐出三颗毒牙。横向躲到礁石后。"]
 func goods():
 	panel("沉船失物   /   取回一件" if room.has("salvage") else "潮汐宝箱   /   任选其一")
-	label(320,248,"只带走一件",11,BRASS,true)
+	label(320,264,"选一件带走，剩下的会沉入海底",11,BRASS,true)
 	for j in room.goods.size():
 		var i=room.goods[j]
-		merch(Vector2(125,97+j*43),i,1.2)
-		button(152,81+j*43,375,grade(i)+"    "+ITEMS[i][2]+("   契合" if lure()>=0 and i in KITS[lure()] else ""),"item"+str(i),32)
+		var y=75+j*58
+		var rect=Rect2(90,y,460,51)
+		var focus=rect.has_point(mouse)
+		plate(90,y,460,51,Color("385572") if focus else Color("223b50"))
+		merch(Vector2(117,y+25),i,1.3)
+		label(144,y+19,ITEMS[i][1],12,SUN)
+		label(426,y+19,("适合当前鱼饵  " if lure()>=0 and i in KITS[lure()] else "")+"品质 %d"%GRADES[i],9,ICE)
+		fit_label(144,y+39,ITEMS[i][2],396,PAPER)
+		buttons.append([rect,"item"+str(i)])
 	button(245,285,150,"放弃奖励","skip")
 func debug_ui():
 	panel("开发航标   /   种子 "+str(run_seed))
@@ -424,14 +450,14 @@ func menu():
 			back()
 		"stats":
 			panel("船况    /    C 返回")
-			var data=[["出钩", "%.1f"%power()],["回钩",str(back_power())],["攻速","%.2f / 秒"%speed()],["船速",str(ship_speed())],["出钩暴击","%d%%"%roundi(100*critical())],["回程暴击","%d%%"%roundi(100*critical(true))],["射程",str(reach_px())],["回速",str(roundi(tune["in"]*(1+.4*has(3)+.3*has(38))))]]
+			var data=[["出钩伤害", "%.1f"%power()],["回钩伤害",str(back_power())],["抛钩频率","每秒%.2f次"%speed()],["船速",str(ship_speed())],["出钩暴击","%d%%"%roundi(100*critical())],["回程暴击","%d%%"%roundi(100*critical(true))],["射程",str(reach_px())],["回钩速度",str(roundi(tune["in"]*(1+.4*has(3)+.3*has(38))))]]
 			for j in data.size():
 				var x=94+j%2*233
 				var y=92+j/2*30
 				label(x,y,data[j][0],12,PAPER)
 				label(x+108,y,data[j][1],12,ICE)
-			label(320,213,delta_text if delta_text else "常态面板 · 不计过载与目标条件",11,BRASS,true)
-			label(320,239,"猫爪  "+PAWS[paw_id]+"   "+PAW_HELP[paw_id]+"     /     本海域可售鱼 %d 尾"%maxi(0,tune["sales"]-sold),12,ICE,true)
+			fit_label(320,213,delta_text if delta_text else "这里不含吃鱼和针对特定敌人的伤害加成",465,BRASS,true)
+			fit_label(320,239,"空格  "+PAWS[paw_id]+"   "+PAW_HELP[paw_id]+"    本海域还可卖%d条鱼"%maxi(0,tune["sales"]-sold),475,ICE,true)
 			label(320,263,"Shift  "+technique(lure())+"   "+tether_tip(),11,SUN,true)
 			label(320,280,synergy(lure()),10,PAPER,true)
 			back()
@@ -443,8 +469,8 @@ func menu():
 			var id=room.goods[contract]
 			merch(Vector2(320,100),id,2)
 			label(320,150,grade(id)+"   ·   "+ITEMS[id][2],14,MILK,true)
-			label(320,180,"本局潮能上限 −%d 格，跨海域保留，重开恢复"%tune["pledge"] if contract==0 else "献出 2 血，猫爪清零，充能 %d → %d 战"%[paw_limit(),paw_limit()+tune["debt"]],12,SUN,true)
-			label(320,204,"溢出值消失，上限低于 %d 格 时无法钓月"%tune["moon"] if contract==0 else "每场清敌只充一格，跨海域保留，重开恢复",11,RED,true)
+			label(320,180,"本局潮能上限 −%d 格，跨海域保留，重开恢复"%tune["pledge"] if contract==0 else "失去2点生命和全部猫爪充能，充满从%d战增至%d战"%[paw_limit(),paw_limit()+tune["debt"]],12,SUN,true)
+			label(320,204,"超出上限的潮能会流失，钓月要%d格潮能"%tune["moon"] if contract==0 else "每清完一间战斗房充一格，本局一直有效",11,RED,true)
 			button(155,244,150,"签下鲸契","sign",30)
 			button(335,244,150,"放弃交易","back",30)
 			if fish_mark(equipped)>0:
@@ -532,5 +558,5 @@ func surface_prize():
 	box(206,166,228,2,accent)
 	minnow(q,held_prize,true)
 	label(320,188,SIGNS[held_sign]+FISH[held_prize],15,accent,true)
-	label(320,207,SIGN_INFO[held_sign] if held_sign else LURES[held_prize],11,PAPER,true)
-	label(320,226,technique(held_prize)+"  ·  "+NET_TIP[held_prize],10,SUN,true)
+	fit_label(320,207,LURES[held_prize],245,PAPER,true)
+	fit_label(320,226,technique(held_prize)+"  ·  "+NET_TIP[held_prize],245,SUN,true)

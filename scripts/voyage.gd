@@ -143,6 +143,8 @@ func begin(sd=0):
 	echo_won=false
 	echo_item=-1
 	dock_find=-1
+	serial=0
+	rig=false
 	run_seed=sd if sd else randi()
 	rng.seed=run_seed
 	migration=posmod(run_seed,8)
@@ -300,10 +302,11 @@ func enter(i,landing=Vector2(117,180),fish_first=false):
 	tug=0
 	dragged={}
 	damage_time=0
+	impact_trace=[]
 	gain_time=0
 	stolen_time=0
 	recoil=0
-	generate_reefs(run_seed+zone*173+i*7919,(tune["bossrock"] if i==11 else (tune["rocks"]+room.layout%2)) if room.kind in ["海战","精英","首领"] and i!=1 else 0)
+	generate_reefs(run_seed+zone*173+i*7919,(tune["bossrock"] if i==11 else (tune["rocks"]+room.layout%2)) if room.kind in ["海战","精英","首领"] and (i!=1 or zone>0) else 0)
 	reefs=reefs.filter(func(r):
 		for d in WIND:
 			if r.p.distance_to(gate(d)+d*-38)<r.r+45: return false
@@ -372,7 +375,9 @@ func wave():
 		var first=spawn(2,Vector2(273,180))
 		first.t=1.15
 		if noisy: spawn(1,Vector2(474,125))
-		say("WASD 移动   按住左键抛钩",5)
+		elif rig: spawn(1,Vector2(350,119))
+		reefs=[{p=Vector2(193,126),r=23,kind=0},{p=Vector2(362,236),r=24,kind=1}]
+		say("礁石能挡电波，绷紧三条线能拦鱼刺" if rig else "躲到礁石后挡电波，横移收线反击",1.8)
 	else:
 		if room.kind=="精英" and waves==extra_waves[zone]:
 			var chief=[9,8,10][biome]
@@ -393,8 +398,8 @@ func wave():
 			if zone and j==0: id=[0,5,6,4,7,2][zone]
 			id=migrant(id)
 			var species=-1
-			if j==0 or j==2 and zone>=2 or j==4 and zone>=4:
-				species=variant(zone)
+			if j==0 or j==2 and zone>=1 or j==4 and zone>=4:
+				species=variant(zone) if j==0 else variant(zone)^1
 				id=[0,1,2,3,6,6,4,3,1,5,5,2][species]
 			if not available(mob_flag(id)): id=0; species=-1
 			var foe=spawn(id,x)
@@ -402,6 +407,7 @@ func wave():
 				foe.species=species
 				foe.h=roundi(foe.h*(1+.07*zone))
 				foe.t+=.38*j
+			foe.t+=.33*j
 			foe.h=roundi(foe.h*(zone_hp[zone]+index*tune["slope"]))
 			foe.max_hp=foe.h
 func cleared():
@@ -890,7 +896,10 @@ func try_salvage(f):
 	shoal=[]
 	haul=0
 	if f.sign_id=="wreck":
-		var relics=source_pool("奇遇" if big else "商店").filter(func(id):return id not in bag and available(item_flag(id)) and GRADES[id]<=(4 if big else 1))
+		rig=true
+		var pool=[0,5,9,19,45,50,52] if not big else [44,49,48,55,8,1]
+		var relics=pool.filter(func(id):return id not in bag and available(item_flag(id)))
+		if not relics: relics=source_pool("奇遇").filter(func(id):return id not in bag and available(item_flag(id)))
 		if relics:
 			var id=relics[posmod(run_seed+zone*331,relics.size())]
 			bag.append(id)
@@ -1102,7 +1111,7 @@ func use_fish(sell):
 		barbs=available("market")
 	elif j>=8:
 		counter=mini(2,counter+1)
-		say("过载八投 · 反钓 +1")
+		say("接下来%d钩伤害提高，获得一次反钓机会"%tune["eat"])
 	elif j==2:
 		if hp>=6: say("船体完好"); return
 		hp+=1
@@ -1118,7 +1127,7 @@ func use_fish(sell):
 		if energy>=cap(): say("潮能已满"); return
 		var before=energy
 		energy=mini(cap(),energy+50*BAIT[j])
-		say("制饵 +%d 格   现有 %d / %d 格"%[cells(energy-before),cells(energy),cells(cap())])
+		say("恢复了%d格潮能，现有%d格，上限%d格"%[cells(energy-before),cells(energy),cells(cap())])
 	if lab and not sell: lab.trigger(11)
 	if not sell: feast=mini(16,feast+tune["eat"])
 	remove_slot(selected_fish)
