@@ -50,9 +50,10 @@ func world():
 				line(h.p,h.p-h.v*.04,Color("cc5778"),4)
 			"storm","smash": warning(h)
 	if shoal: fish_view()
+	if friend_ready() and enemies: minnow(p+Vector2(30*cos(time*3),21*sin(time*3)),return_fish,true)
 	for e in enemies:
 		if intro>0 and intro_boss and e.i>=11: continue
-		if e.t<tune["warn"] and e.stun<=0 and (e.lost<0 or e.i==3 or e.i>=11):
+		if e.born<=0 and e.t<tune["warn"] and e.stun<=0 and (e.lost<0 or e.i==3 or e.i>=11):
 			var danger=Color(1,.42,.32,.84)
 			if e.has("species"):
 				if e.lost<0: tell(e)
@@ -83,6 +84,22 @@ func world():
 			for j in 16:
 				var bit=e.p+Vector2.from_angle(j*2.4)*(33+(.65-e.molt)*68)
 				box(bit.x,bit.y,6,3,Color(SUN,e.molt))
+		if e.i<11 and e.h<e.get("max_hp",LIFE[e.i]):
+			var y=maxf(38,e.p.y-e.r-9)
+			box(e.p.x-13,y,26,3,INK)
+			box(e.p.x-13,y,26*clampf(float(e.h)/e.get("max_hp",LIFE[e.i]),0,1),2,RED)
+		if e.i>=11 and e.born<=0 and e.stun<=0 and e.t<tune["warn"]:
+			var k=e.n%4
+			if e.i==13 and k%2==0 and e.lost!=5:
+				for j in 4:
+					var end=bounds(e.mark+Vector2.from_angle(TAU*j/4)*54)
+					for step in range(1,10):
+						var pt=e.p.lerp(end,step*.1)
+						box(pt.x,pt.y,3,2,Color("fb8468"))
+			if e.i==12 and k==2 and e.lost!=5:
+				for j in 5:
+					var q=Vector2(e.mark.x,65+52*j)
+					for side in [-1,1]: line(q+Vector2(16*side,-4),q+Vector2(16*side,4),RED,2)
 		if e.guard>0:
 			for j in 6: arc(e.p,47,ICE,3,j*TAU/6+time,j*TAU/6+time+.83)
 			arc(e.p,50,MILK,1,-PI/2,-PI/2+TAU*e.guard/1.95)
@@ -108,6 +125,10 @@ func world():
 			draw_polyline(path,col,1.6)
 			if 0 in cores:
 				for j in 3: draw_circle(tip.lerp(h.p,fmod(time*2+j*.33,1)),1.4,MILK)
+		if h.get("seal_id",0)>0:
+			for j in 4:
+				var fleck=h.p-h.a*(7+j*5)+h.a.orthogonal()*sin(clock*29+j)*5
+				box(fleck.x,fleck.y,3,3,[MILK,LILAC,ICE,SUN][h.seal_id])
 		if h.main and h.bait>=0:
 			var spark=[ICE,Color("ffa852"),SUN,LILAC,ICE,Color("ffb8df"),MILK][h.bait%7]
 			var bead=h.p-h.a*10
@@ -117,6 +138,12 @@ func world():
 		at(h.p,.72 if h.minor else 1+has(6)*.5,h.a.angle())
 		arc(Vector2.ZERO,4,col,2,-PI/2,PI*.8)
 		box(-7,-5,8,2,col)
+		if h.bait==9 and h.back:
+			poly([-8,-23,3,-14,9,0,3,14,-8,23,-2,9,0,0,-2,-9],SUN)
+			poly([-7,-21,0,-11,4,0,0,11,-7,21,-3,6,-2,-6],MILK)
+		if h.bait==12 and not h.back:
+			poly([-15,-4,14,0,-15,4,-7,0],ICE)
+			box(-9,-1,18,2,MILK)
 		if 1 in cores or has(4): poly([-4,3,-6,-2,-1,2],ICE)
 		if 6 in cores: poly([0,-7,9,-5,3,0,10,4,0,7],ICE)
 		reset()
@@ -125,6 +152,19 @@ func world():
 	if 8 in cores and not stalls: cloud(p-Vector2(0,32),.43)
 	if 9 in cores: draw_circle(p+Vector2.from_angle(clock)*25,6,MILK)
 	boat(p+Vector2(0,age*22 if mode=="sink" else 0))
+	if lure()>=0:
+		var emblem=p+Vector2(-14,-9)
+		if lure()==9:
+			for side in [-1,1]:
+				line(p+Vector2(side*11,2),p+Vector2(side*22,-6),SUN,3)
+		elif lure()==12:
+			line(p+a*9,p+a*24,ICE,3)
+		else: box(emblem.x,emblem.y,5,4,PALETTE[lure()%6])
+	if 0 in cores:
+		for side in [-1,1]:
+			var bead=p+Vector2(side*15,-4)
+			box(bead.x-2,bead.y-2,5,5,ICE)
+			if int(time*5)%2: sparkle(bead,4,MILK)
 	var joint=p+a*10+Vector2(0,-10 if target else -5)
 	if not stalls:
 		line(p,joint,SUN,2)
@@ -189,7 +229,12 @@ func world():
 				var pos=(x+Vector2.from_angle(j*2.4)*f.r*z).round()
 				box(pos.x-1,pos.y-1,3,3,c)
 	for h in hazards:
-		if h.k=="shot": projectile(h)
+		if h.k=="shot":
+			if "电击" in h.source:
+				for j in 6:
+					var spark=h.p-h.v.normalized()*j*4
+					box(spark.x,spark.y+sin(j+time*32)*3,4,3,RED)
+			projectile(h)
 	for s in strikes: impact(s)
 	if not inlet and not shoal and mode=="play" and not target and not choose(mouse):
 		for r in reefs:
@@ -291,15 +336,11 @@ func atmosphere():
 func ripple(f):
 	var q=f.p
 	var rough=f.rough
-	if f.loot==7:
-		draw_set_transform(q,0,Vector2(1,-.75))
-		paint("pilot0",Vector2.ZERO,.93,Color(.52,.85,1,.64))
-		reset()
-		for j in 6: box(q.x-18+sin(time*3+j)*4,q.y-12+j*4,33,2,Color("18677f"))
-	else:
-		at(q,1.3 if rough else 1.0,sin(time*1.7+q.x)*.25)
-		for j in 6: box(-13+j*4,-3+sin(time*4+j)*1.8,5,6,Color("113952b0"))
-		reset()
+	for j in (7 if rough else 3):
+		var turn=time*(1.9 if rough else .78)+j*2.4
+		var fin=q+Vector2(cos(turn)*(19+j*3),sin(turn)*9)
+		box(fin.x-3,fin.y,7,2,Color("103550a0"))
+		if sin(turn)>.5: box(fin.x-3,fin.y-1,4,1,ICE)
 	draw_set_transform(q,0,Vector2(1,.43))
 	for k in (3 if rough else 2):
 		var u=fmod(time*.81+k*.37,1)
@@ -308,7 +349,7 @@ func ripple(f):
 	for j in (7 if rough else 3):
 		var t=fmod(j*.39+time,1)
 		box(q.x-10+j*5,q.y-19*t,2,2,Color(.88,1,1,1-t))
-	if room.clear and mouse.distance_to(q)<36 and catch_id<0: hint(q,"左键下钩   ·   未知水纹")
+	if mouse.distance_to(q)<38 and catch_id<0: arc(q,34,Color(SUN,.66),1.5)
 func pincer(x,fade):
 	at(x.round(),1.65)
 	var edge=Color(Color("3a1733"),fade)
@@ -428,6 +469,9 @@ func channels():
 			box(-2,-10,5,5,c)
 			dot(0,-9,6,Color(c,.22+.16*sin(clock*4)))
 			reset()
+		if j==12 and wake_zone==zone and room.clear:
+			for k in 6:
+				sparkle(x-d*(15+fmod(time*32+k*14,84)),3,ICE)
 		if not room.clear:
 			for k in range(-24,25,6):
 				var b=x+d.orthogonal()*k
@@ -481,13 +525,13 @@ func marketplace():
 		var point=x+Vector2(0,-13+round(sin(clock*3+x.x)*2))
 		if whale: merch(point,a.id,1.55)
 		else: merch(point,a.id,1.35)
-		var t=("押潮能上限" if a==stalls[0] else "猫爪多蓄两格") if whale else str(a.price)+" 金"
+		var t=("押潮能上限" if a==stalls[0] else "献血 + 爪债") if whale else str(a.price)+" 金"
 		var w=68 if whale else 40
 		box(x.x-w*.5,x.y+14,w,16,INK)
 		label(x.x,x.y+26,t,10,SUN if whale or gold>=a.price else RED,true)
 	if focus:
 		var q=focus.p
-		var fee=("抵押 %d 格上限"%tune["pledge"] if focus==stalls[0] else "本局猫爪需求 +%d"%tune["debt"]) if whale else "%d 金"%focus.price
+		var fee=("抵押 %d 格上限"%tune["pledge"] if focus==stalls[0] else "−2 血 · 猫爪需求 +%d"%tune["debt"]) if whale else "%d 金"%focus.price
 		hint(Vector2(q.x,q.y-2),focus.desc+"   "+fee+("   E 交易" if nearby() else "   靠近购买"))
 	elif ttl<=0:
 		hint(Vector2(320,333),("鲸契  /  只可签一次" if whale else "灯火鱼市  /  靠近浮台或悬停查看")+"   ·   E 交易")
@@ -530,24 +574,26 @@ func fish_view():
 		if catch_id<0: ripple(shoal[j])
 		if j==catch_id:
 			draw_circle(x,6,Color("123955aa"))
-			var end=p.lerp(x,minf(1,haul*4))
+			var end=p.lerp(x,minf(1,dive_time*5 if diving else haul*4))
+			if diving: end+=Vector2(14*sin(dive_time*9),5*sin(dive_time*18))
 			var tip=p+p.direction_to(x)*23+Vector2(0,-3)
 			var cord=PackedVector2Array([tip,(tip+end)*.5+Vector2(0,8*sin(haul*23)),end])
 			draw_polyline(cord,INK,4)
 			draw_polyline(cord,MILK,2)
 			box(end.x-3,end.y-12,6,11,MILK)
 			box(end.x-3,end.y-12,6,6,RED)
-	if ttl>0 and catch_id<0: return
 	if catch_id<0:
-		hint(Vector2(320,333),"左键下钩  ·  逆流会引来追兵")
-	else:
-		box(210,262,220,34,INK)
-		box(222,285,196,6,Color("436989"))
-		box(222+169*tune["goldlow"],285,169*(tune["goldhigh"]-tune["goldlow"]),6,SUN)
-		box(221+haul*169,282,3,12,MILK)
-		var note="已咬钩 · 等待自动收线"
-		if not config["自动收竿"]: note="金区再点或松开 · 爆钩与反钓" if haul>=tune["goldlow"] and haul<=tune["goldhigh"] else "等金区再点 · 不操作也能收鱼"
-		label(320,277,note,11,MILK,true)
+		if ttl<=0: hint(Vector2(320,335),"左键收鱼     右键深钓 · 失手会空钩" if basket.size()<storage() else "B  整理鱼舱")
+		return
+	var t=deep_meter() if diving else minf(1,haul/1.16)
+	var a=.36 if diving else tune["goldlow"]/1.16
+	var b=.72 if diving else tune["goldhigh"]/1.16
+	box(176,250,288,55,INK)
+	box(194,283,252,7,Color("354862"))
+	box(194+252*a,283,252*(b-a),7,SUN)
+	box(192+252*t,279,4,15,MILK)
+	if diving: box(194,298,252*maxf(0,1-dive_time/3.45),2,ICE)
+	label(320,270,"金区点左键或空格  ·  失手脱钩" if diving else ("自动收线" if config["自动收竿"] else "金区松开或再点  ·  不操作也能收鱼"),11,MILK,true)
 func cove():
 	for j in 2:
 		var x=Vector2(584,118+124*j)
@@ -566,23 +612,8 @@ func cove():
 		for j in [-1,1]: line(q-Vector2(5,6*j),q,SUN,2)
 	box(486,198,119,20,INK)
 	label(546,212,"E  出港",10,MILK,true)
-	if catch_id<0:
-		box(143,46,354,21,INK)
-		label(320,61,"海兽吞下了潮核。带它回来。",11,MILK,true)
-		if shoal:
-			for j in shoal.size():
-				var q=shoal[j].p
-				var alt=7 if shoal[j].rough else 0
-				var signs=["","刺影","","甲壳","墨迹","微光","背鳍","星斑"]
-				var species=FAMILIES.map(func(pair):return signs[migrant(pair[0],alt)])
-				plate_cove(q,("逆流  " if alt else "顺流  ")+" · ".join(species))
-		if not shoal:
-			box(165,268,310,20,INK)
-			label(320,282,"B 查看活饵   ·   按住左键试钩   ·   E 迎战"+("电鳗和河豚" if noisy else "电鳗"),11,SUN,true)
-func plate_cove(q,t):
-	var w=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x+16
-	box(q.x-w*.5,q.y+20,w,16,Color("101d32de"))
-	label(q.x,q.y+32,t,9,MILK,true)
+	if not shoal and catch_flash<=0:
+		hint(Vector2(320,332),"按住左键试钩    B 鱼舱    E 出港")
 func terrain(rock):
 	var x=rock.p
 	var kind=rock.get("kind",0)

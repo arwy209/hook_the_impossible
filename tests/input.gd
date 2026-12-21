@@ -40,8 +40,8 @@ func test():
 	key(KEY_ESCAPE)
 	assert(g.mode=="dock")
 	await tap(320,255)
-	assert(g.mode=="help")
-	await tap(320,285)
+	assert(g.mode=="play" and g.intro>0)
+	await process_frame
 	assert(g.mode=="play" and g.intro>0)
 	key(KEY_SPACE)
 	assert(g.shoal.size()==2 and g.enemies.is_empty())
