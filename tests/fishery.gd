@@ -14,7 +14,7 @@ func test():
 	var stats={}
 	for sd in range(1,201):
 		g.begin(sd)
-		assert(g.shoal.size()==2 and not g.enemies and g.bag.size()==1)
+		assert(g.shoal.size()==3 and not g.enemies and g.bag.size()==1)
 		assert(g.energy==100 and g.gold==0 and not g.med and not g.cat)
 		assert(g.start_item not in [1,8,12,24,25,26,27,28,29,30,31])
 		gear[g.start_item]=true

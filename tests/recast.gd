@@ -28,7 +28,7 @@ func test():
 	for sd in range(1,25):
 		g.begin(sd)
 		g.intro=0
-		assert(g.mode=="play" and not g.diving and g.shoal.size()==2)
+		assert(g.mode=="play" and not g.diving and g.shoal.size()==3)
 		mouse_event(g.shoal[sd%2].p,true)
 		assert(g.diving and not g.basket)
 		g.drift(.45)

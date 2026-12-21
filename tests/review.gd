@@ -8,6 +8,7 @@ func test():
 	root.add_child(g)
 	g.profile.tutorial=true
 	var angler="--angler" in OS.get_cmdline_user_args()
+	var tether=angler and "--no-tether" not in OS.get_cmdline_user_args()
 	var explore="--explore" in OS.get_cmdline_user_args()
 	var retain="--retain" in OS.get_cmdline_user_args()
 	var rotate="--rotate" in OS.get_cmdline_user_args()
@@ -74,6 +75,10 @@ func test():
 						if angler and g.catch_id>=0 and g.haul>=.74: g.fish_click(g.p)
 					assert(g.inlet and not g.enemies and g.basket)
 					g.interact()
+				if attempt>3 and g.room.spots and g.room.spots[0].get("sign_id","")=="hunter":
+					assert(g.try_pool(g.room.spots[0].p))
+					g.drift(1.8)
+					casts+=1
 				var steer=Vector2.ZERO
 				var t=0
 				while not g.room.clear and t<18000:
@@ -101,6 +106,8 @@ func test():
 								g.lock_on(hazard.p)
 								break
 					var hp=g.hp
+					if tether and t%98==1: g.set_tether(e.p)
+					if tether and t%98==22: g.snap_tether()
 					g.tick(1.0/45,dir,e.p,true)
 					if hp>g.hp: hits.append(g.cause)
 					g.effects.clear()
@@ -121,7 +128,7 @@ func test():
 								g.release_line()
 								break
 						g.expose()
-				if attempt>3 and g.room.spots:
+				if attempt>3 and g.room.spots and not g.room.spots[0].has("mirror") and g.room.spots[0].get("sign_id","")!="hunter":
 					if g.try_pool(g.room.spots[0].p):
 						for n in 66:
 							g.tick(1.0/45,Vector2.ZERO,g.p,false)

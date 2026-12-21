@@ -296,7 +296,7 @@ func fish_name(slot):
 func deep_meter():
 	return .5-.5*cos(dive_time*3.6)
 func can_dive():
-	return catch_id>=0 and not diving  and basket.size()<storage()
+	return catch_id>=0 and not diving and (basket.size()<storage() or shoal[catch_id].get("sign_id","") in ["hunter","wreck"] or shoal[catch_id].loot==7)
 func release_friend(i):
 	if return_fish<0:
 		return_fish=i
@@ -482,3 +482,46 @@ func synergy(f):
 		if f in [4,5,11] and 7 in cores: return "电囊 × 漩涡  ·  涡心引雷"
 	if 3 in cores and f in [3,10,15]: return "墨囊  ·  船边落墨并消弹"
 	return ""
+
+# A cast stays attached to a point in the sea while the hull moves.
+var left_age=0.0
+var auto_anchor=false
+var anchor_set=false
+var anchor_at=Vector2.ZERO
+var anchor_age=0.0
+var anchor_wait=0.0
+var anchor_lure=-1
+var net_used=0
+var net_hits=0
+var bite_hold=false
+var angling=false
+var bite_age=0.0
+var insured=false
+var shoals_found=0
+var echo_won=false
+var echo_item=-1
+var line_burst=[]
+var memory_fish=-1
+const METHODS=["鱼群","回刃","引灯","鳞盾","风暴","涡心","镜钩","","鱼群","回刃","冰裂","重炮","穿刺","鳞盾","穿刺","重炮"]
+const NET_TIP=["沿线放出追猎鱼群","收线时切开更宽的水道","照出破绽，方便夺取","清除线上的敌弹","沿鱼线召下雷击","把两侧猎物卷向线心","两条交错的切线","","沿线放出追猎鱼群","收线时切开更宽的水道","冻结，再击碎冰封的敌人","在锚点引爆炸药","距离越远，刺击越重","清除线上的敌弹","距离越远，刺击越重","在锚点引爆炸药"]
+func technique(id):
+	return METHODS[id] if id>=0 else "绷线"
+func tether_tip():
+	return NET_TIP[lure()] if lure()>=0 else "横移，让敌人穿过鱼线"
+func reset_tether():
+	left_age=0
+	auto_anchor=false
+	anchor_set=false
+	anchor_age=0.0
+	anchor_wait=0.0
+	line_burst=[]
+	latched=[]
+var latched=[]
+var dock_find=-1
+func strands():
+	var ends=[anchor_at]
+	if anchor_lure==6 or has(0) or has(1): ends.append(bounds(p+(anchor_at-p).rotated(.36)))
+	if has(1): ends.append(bounds(p+(anchor_at-p).rotated(-.36)))
+	return ends
+func strand_width():
+	return (34 if technique(anchor_lure)=="回刃" else 13)+has(6)*7

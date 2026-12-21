@@ -2,7 +2,7 @@ extends "art.gd"
 func world():
 	sea()
 	atmosphere()
-	if room.get("shortcut",false):
+	if room.get("shortcut",false) and room.clear and not shoal:
 		spiral(CENTER,47)
 		hint(CENTER,"E  伏击守门者")
 	if not shoal:
@@ -24,6 +24,7 @@ func world():
 		at(o.p+Vector2(0,sin(clock*4)))
 		if o.has("gate"):
 			reset()
+			if not room.clear or shoal: continue
 			spiral(o.p,46)
 			hint(o.p,"E  打开镜海暗道")
 			continue
@@ -50,6 +51,28 @@ func world():
 				line(h.p,h.p-h.v*.04,Color("cc5778"),4)
 			"storm","smash": warning(h)
 	if shoal: fish_view()
+	if anchor_set:
+		var charged=anchor_age>=.36
+		var tone=SUN if charged else ICE
+		for mob in latched:
+			if mob.h>0:
+				arc(mob.p,mob.r+5,SUN,2,clock*5,clock*5+4.7)
+				line(mob.p,Geometry2D.get_closest_point_to_segment(mob.p,p,anchor_at),Color(ICE,.55),1)
+		for end in strands():
+			line(p,end,INK,4)
+			line(p,end,tone,2)
+			for k in 9:
+				var bead=end.lerp(p,fmod(time*1.45+k/9.0,1.0))
+				box(bead.x-1,bead.y-1,3,3,MILK)
+			arc(end,11+sin(time*8),tone,2)
+			sparkle(end,7,tone)
+			for mob in enemies:
+				if near(mob.p,p,end)<mob.r+strand_width():
+					arc(mob.p,mob.r+4,tone,2,PI*.23,PI*.77)
+	for beam in line_burst:
+		line(beam.a,beam.b,Color(SUN,beam.t*1.6),beam.t*39)
+		line(beam.a,beam.b,Color(MILK,beam.t*3.7),beam.t*14)
+
 	if friend_ready() and enemies: minnow(p+Vector2(30*cos(time*3),21*sin(time*3)),return_fish,true)
 	for e in enemies:
 		if intro>0 and intro_boss and e.i>=11: continue
@@ -79,7 +102,11 @@ func world():
 					var q=e.p+Vector2.from_angle(j*TAU/6+time)*(37+e.t*22)
 					box(q.x-2,q.y-2,4,4,SUN)
 			else: arc(e.p,61 if e.i==5 else e.r+10,danger,2)
-		beast(e)
+		if e.get("mirror",false):
+			skipper(e.p,1.45,captain,Color("baa2e9") if e.flash<=0 else MILK)
+			merch(e.p-Vector2(0,34),echo_item,1.1)
+			if memory_fish>=0: minnow(e.p+Vector2(32*cos(clock*3),22*sin(clock*3)),memory_fish,true)
+		else: beast(e)
 		if e.get("molt",0)>0:
 			for j in 16:
 				var bit=e.p+Vector2.from_angle(j*2.4)*(33+(.65-e.molt)*68)
@@ -278,6 +305,7 @@ func spiral(x,r):
 		var q=(x+Vector2(cos(a),sin(a)*.8)*r*(1.46-t*1.21)).round()
 		box(q.x,q.y,2+j%4,2,Color(.82,1,.94,sin(PI*t)))
 func atmosphere():
+	if room.kind=="渔场" or inlet: shallows()
 	if conditions&4 and enemies:
 		var shift=-52*cos(age*PI/5)
 		for j in 23:
@@ -329,13 +357,41 @@ func atmosphere():
 		for j in 36:
 			var q=Vector2((j*53)%640,45+(j*83)%254)
 			box(q.x,q.y,2,2,Color(.78,.91,1,.52+.36*sin(time*2+j)))
-	if companion:
+	if companion and not room.get("duel",false):
 		var q=shadow_pos()+Vector2(0,sin(time*4)*2)
 		skipper(q,.69,captain,Color(.65,.89,1,.66))
 		for j in 3: box(q.x-15+j*4,q.y+9+j*3,30-7*j,1,ICE)
 func ripple(f):
 	var q=f.p
 	var rough=f.rough
+	if rough and not f.has("sign_id") and not f.has("mirror"):
+		for j in 8:
+			var qx=q.x-22+j*6
+			var qy=q.y-12-fmod(time*18+j*13,17)
+			arc(Vector2(qx,qy),2+j%3,Color("9adfdabb"),1)
+	if f.get("sign_id","")=="wreck":
+		for j in 9:
+			var dx=(j-4)*7
+			var y=q.y+round(3*sin(time+j*.6)+dx*.23)
+			var span=15-abs(j-4)*2
+			box(q.x+dx-4,y-span*.5,8,span,Color("0a213cbb"))
+			box(q.x+dx-3,y-span*.5,4,span-2,Color("b6865066"))
+			box(q.x+dx-4,y-span*.5,7,2,Color("ffcf769a"))
+		for j in 3:
+			var glimmer=q+Vector2(j*21-22,-11+sin(time*2+j)*7)
+			sparkle(glimmer,7+sin(time*4+j)*3,SUN)
+			box(glimmer.x-2,glimmer.y-2,4,4,MILK)
+	if f.get("sign_id","")=="hunter":
+		for j in 26:
+			var y=q.y+round(5*sin(time*3+j*.23))
+			var span=round(11*sin(PI*float(j)/26.0)) if j<21 else (j-20)*2
+			box(q.x-39+j*3,y-span,3,span*2,Color("041b35b3"))
+		var pulse=fmod(time*.65,1)
+		for j in 7:
+			var dart=q+Vector2.from_angle(j*TAU/7)*pulse*58
+			box(dart.x,dart.y,7,2,Color(ICE,1-pulse))
+	if f.get("mirror",false):
+		for j in 5: arc(q,14+5*j,LILAC,1,time+j,time+j+1.6)
 	for j in (7 if rough else 3):
 		var turn=time*(1.9 if rough else .78)+j*2.4
 		var fin=q+Vector2(cos(turn)*(19+j*3),sin(turn)*9)
@@ -448,6 +504,11 @@ func impact(s):
 		box(v.x-2,v.y-3,4,7,Color(RED if j%2 else ICE,1-u))
 		box(v.x-2,v.y-4,4,3,Color(MILK,1-u))
 func glyph(j,x,s=1.0):
+	if rooms[j].kind=="渔场":
+		draw_set_transform(x,0,Vector2(s,s*.55))
+		for r in [6,11]: arc(Vector2.ZERO,r,ICE,2)
+		reset()
+		return
 	if rooms[j].kind=="海战" and rooms[j].w!=9: return
 	var keyname="moon" if rooms[j].w==9 else {"海战":"wave","精英":"fang","首领":"skull","鲸契":"tail","商店":"tent","宝藏":"box","秘境":"key","奇遇":"bottle"}[rooms[j].kind]
 	paint("mark_"+keyname,x,s)
@@ -583,7 +644,23 @@ func fish_view():
 			box(end.x-3,end.y-12,6,11,MILK)
 			box(end.x-3,end.y-12,6,6,RED)
 	if catch_id<0:
-		if ttl<=0: hint(Vector2(320,335),"左键收鱼     右键深钓 · 失手会空钩" if basket.size()<storage() else "B  整理鱼舱")
+		if ttl<=0: hint(Vector2(320,335),"左键选一处下钩    ·    只能带走一件" if inlet else "左键下钩")
+		return
+	if bite_hold:
+		var x=shoal[catch_id].p
+		var big=x+Vector2(71-32*minf(1,bite_age/1.6),12*sin(time*4))
+		at(big,1+sin(time*6)*.04)
+		if shoal[catch_id].get("sign_id","")=="wreck":
+			for j in 4: sparkle(Vector2(-21+j*11,4*sin(j+time*4)),5,SUN)
+		else: poly([-34,0,-24,-9,-9,-11,2,-19,1,-9,21,-3,33,-11,30,0,33,11,20,4,-8,10,-27,7],Color("062940bd"))
+		reset()
+		for j in 8:
+			var ring=fmod(bite_age*1.7+j*.127,1)
+			box(x.x-13+sin(j*7)*14,x.y-ring*28,3,3,Color(ICE,1-ring))
+		box(137,248,366,61,INK)
+		label(320,267,"线绷紧了！    左键收起    右键放深    E 放弃",12,MILK,true)
+		label(320,287,"空格花 1 格保底放深    ·    直接放深可能脱钩" if energy>=50 else "放线失手会脱钩",11,SUN,true)
+		box(149,298,342*(1-bite_age/2.6),2,ICE)
 		return
 	var t=deep_meter() if diving else minf(1,haul/1.16)
 	var a=.36 if diving else tune["goldlow"]/1.16
@@ -593,7 +670,7 @@ func fish_view():
 	box(194+252*a,283,252*(b-a),7,SUN)
 	box(192+252*t,279,4,15,MILK)
 	if diving: box(194,298,252*maxf(0,1-dive_time/3.45),2,ICE)
-	label(320,270,"金区点左键或空格  ·  失手脱钩" if diving else ("自动收线" if config["自动收竿"] else "金区松开或再点  ·  不操作也能收鱼"),11,MILK,true)
+	label(320,270,("金区点左键或空格  ·  已保底" if insured else "金区点左键或空格  ·  失手脱钩") if diving else ("自动收线" if config["自动收竿"] else "等鱼咬钩…"),11,MILK,true)
 func cove():
 	for j in 2:
 		var x=Vector2(584,118+124*j)
@@ -610,6 +687,7 @@ func cove():
 	for i in 3:
 		var q=Vector2(557+i*13+fmod(time*16,9),179)
 		for j in [-1,1]: line(q-Vector2(5,6*j),q,SUN,2)
+	if catch_id>=0: return
 	box(486,198,119,20,INK)
 	label(546,212,"E  出港",10,MILK,true)
 	if not shoal and catch_flash<=0:
@@ -703,3 +781,28 @@ func tell(e):
 			if protected_by_reef(q,4): break
 			box(q.x,q.y,4,3,RED)
 	if id==5: pixel_ray(e.p+a*90,e.p+a*90+a.orthogonal()*85,RED,2)
+func shallows():
+	# Broken caustics and submerged rock shelves, kept outside the casting lanes.
+	for side in [-1,1]:
+		for j in 27:
+			var x=16+j*24
+			var y=180+side*(134+12*sin(j*.71+zone))
+			var col=Color("1131506b")
+			for k in 5:
+				box(x-14+k*2,y+side*k*6,35,7,col)
+			for k in 3:
+				box(x+sin(j*5+k)*6,y-side*k*3,10+k*3,2,Color("73d1bf66"))
+			if j%4==0:
+				for k in 6:
+					var frond=Vector2(x+k*3,y)
+					var tip=frond+Vector2(3*sin(time*2+k),-side*(5+k%3*5))
+					line(frond,tip,Color("f27f6990") if zone%2==0 else Color("78d6aa88"),2)
+					box(tip.x-1,tip.y-2,3,3,Color("ffdf98b0"))
+	for j in 14:
+		var phase=fmod(time*.11+j*.072,1)
+		var x=phase*730-45
+		var y=85+19*(j%11)+sin(phase*19+j)*7
+		var direction=1 if j%2 else -1
+		if direction<0: x=640-x
+		box(x-4,y,10,3,Color("10355366"))
+		box(x-6*direction,y-1,2,5,Color("10355366"))

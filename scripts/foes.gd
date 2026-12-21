@@ -9,6 +9,26 @@ func fan(e,count,angle):
 	for j in count: field(e.p,"shot",4,4,aim_at.rotated((j-(count-1)*.5)*angle)*tune["fan"],MOB[e.i]+"扇射")
 func attack(e):
 	var i=e.i
+	if e.get("mirror",false):
+		e.t=1.95
+		e.n+=1
+		e.open=1.15
+		play("whizz")
+		if e.lost<0:
+			var aim=e.p.direction_to(e.mark)
+			var source="影船 · "+ITEMS[echo_item][1]
+			var count=2 if echo_item==0 else 5 if echo_item in [1,45] else 3
+			if echo_item in [9,10,51]: field(e.mark,"storm",39,1.28)
+			if echo_item in [21,46]: e.v=aim*343
+			if echo_item in [19,44,49]:
+				for j in 8: field(e.p,"shot",4,4,aim.rotated(j*PI*.25)*105,source)
+			else:
+				for j in count:
+					var angle=(j-(count-1)*.5)*(.35 if count==2 else .27)
+					field(e.p,"shot",7 if echo_item in [4,6,36] else 5,4,aim.rotated(angle)*135,source)
+			if echo_item in [23,47,55]: e.t=1.32
+		else: e.v=e.p.direction_to(e.mark)*530
+		return
 	play("roar" if i>=11 else ["bite","spine","zap","crack","inkjet","charge","bite","spine","zap","crack","inkjet"][i])
 	var a=e.p.direction_to(e.mark)
 	var stage=phase(e)
