@@ -17,12 +17,13 @@ func hurt(src,n=1,origin=Vector2.INF):
 		say("甲壳格挡 · 未扣血",.9)
 		return
 	if has(57): hazards=hazards.filter(func(b):return b.k!="shot")
+	last_hit={source=src,origin=origin,boat=p,at=time,amount=mini(hp,n)}
 	hp=maxi(0,hp-n)
 	cause=src
 	damage_time=1.6
 	damage_log.push_front("%s  −%d   %02d:%02d"%[src,n,int(time/60),int(time)%60])
 	if damage_log.size()>3: damage_log.pop_back()
-	damage_amt=n
+	damage_amt=last_hit.amount
 	damage_dir=p.direction_to(origin) if origin!=Vector2.INF else Vector2.ZERO
 	vel-=damage_dir*87
 	freeze=.068
@@ -73,7 +74,9 @@ func hit(e,n,kick=Vector2.ZERO):
 		e.open=maxf(e.open,tune["open"])
 		play("open")
 	# 第一条电鳗留出完整教学窗口
-	if index==1 and zone==0 and (age<6 or target==e) and e.i==2 and e.lost<0: e.h=maxi(1,e.h)
+	if index==1 and zone==0 and (age<3.4 or target==e) and e.i==2 and e.lost<0 and e.h<=0:
+		e.h=1
+		e.open=maxf(e.open,1.25)
 	e.flash=.09
 	e.v+=kick*(.13 if e.i>=11 else 1.0)
 	peak=maxi(peak,n)
@@ -119,7 +122,7 @@ func field(x,k,r,t,v=Vector2.ZERO,source=""):
 # 次级钩只结算直接伤害，不触发新一代
 func hook(x,a,minor=false,main=false,reach=78):
 	if hooks.size()<36:
-		hooks.append({p=x,a=a,left=reach if minor else reach_px(),back=false,seen=[],minor=minor,main=main,tick=0.0,wait=0.0,bounce=false,id=shots,bait=lure(),charged=feast>0,reverse=reverse_cast(),bright=bonus_casts>0})
+		hooks.append({p=x,a=a,left=reach if minor else reach_px(),back=false,seen=[],minor=minor,main=main,tick=0.0,wait=0.0,bounce=false,id=shots,bait=lure(),seal_id=fish_mark(equipped),charged=feast>0,reverse=reverse_cast(),bright=bonus_casts>0})
 func cast(a,repeat=false):
 	if not repeat:
 		if cd>0 or target or hooks.filter(func(h):return h.main).size()>=3: return
@@ -127,6 +130,14 @@ func cast(a,repeat=false):
 		shots+=1
 		if lab: lab.trigger(6)
 		var fish=lure()
+		if not inlet and enemies:
+			if fish_mark(equipped)==1 and shots%3==0:
+				field(p,"echo",0,.16,a)
+				fx(p,"star",20)
+			if fish_mark(equipped)==2 and shots%6==0 and energy<cap():
+				energy=mini(cap(),energy+50)
+				fx(p,"foam",26)
+				play("ready")
 		if shots%5==0 and has(44): hook(bounds(p+a*185),-a)
 		if shots%6==0 and has(49) or fish==15 and build_stage(15)==3 and vel.length()<15 and shots%4==0:
 			for j in 8: hook(p,a.rotated(j*TAU/8),true,false,125)
@@ -201,7 +212,11 @@ func reel(h):
 	if h.main and 10 in cores and h.id%4==0:
 		for side in [-1,1]:
 			for k in 1+bonus_rank(10): hook(h.p,h.a.rotated(side*(1.3+k*.42)),true)
-	if 3 in cores and h.main: field(h.p,"ink",38+10*bonus_rank(3),1.45)
+	if 3 in cores and h.main:
+		var ink_origin=p if h.bait in [3,10,15] else h.p
+		field(ink_origin,"ink",38+10*bonus_rank(3),1.45)
+		if h.bait in [3,10,15]:
+			hazards=hazards.filter(func(shot):return shot.k!="shot" or shot.p.distance_to(p)>46)
 	if 5 in cores and h.main:
 		h.wait=.22
 		blast(h.p,45,6+5*bonus_rank(5),"zap")
@@ -213,13 +228,17 @@ func reel(h):
 		if has(27) and h.id%4==0:
 			field(h.p,"sinkhole",60,1.2)
 			play("pull")
-		if 7 in cores and h.id%(5-has(12))==0: field(h.p,"pull",90+18*bonus_rank(7),3); play("pull")
+		if 7 in cores and h.id%(5-has(12))==0:
+			field(h.p,"pull",90+18*bonus_rank(7),3)
+			if h.bait in [4,5,11] and 0 in cores: blast(h.p,90,17,"bolt")
+			play("pull")
 		if 8 in cores and h.id%(3-has(12))==0: blast(h.p,65,21+9*has(10)+10*bonus_rank(8),"bolt")
 		if has(9) and h.id%4==0: blast(h.p,52,16,"boom")
 func hook_radius(_h):
+	if _h.bait==9 and _h.back: return 22+3*has(6)
 	return tune["radius"]+3*has(6)
 func pierces(_h):
-	return false
+	return _h.bait==12 and not _h.minor and p.distance_to(_h.p)>102
 func move_hooks(dt):
 	for h in hooks.duplicate():
 		h.tick-=dt
@@ -265,6 +284,16 @@ func move_hooks(dt):
 			if h.reverse and has(48): dmg+=6
 			if h.charged and h.main: dmg+=tune["buff"]
 			if h.back and h.bait==1 and paired(1): dmg+=3
+			if h.main and h.bait in [1,9,13] and h.back and 0 in cores and not h.get("snap_charge",false):
+				h.snap_charge=true
+				blast(h.p,43,6+bonus_rank(0)*2,"zap")
+			if h.main and h.bait in [12,8,14] and not h.back and 0 in cores and p.distance_to(h.p)>125 and not h.get("arc_jump",false):
+				h.arc_jump=true
+				for other in enemies:
+					if other!=e and h.p.distance_to(other.p)<115:
+						fx(other.p,"zap")
+						hit(other,12+3*bonus_rank(0))
+						break
 			if h.main and h.bait==9 and h.back and h.p.distance_to(p)<110: dmg+=10 if paired(9) else 6
 			if h.main and h.bait==10 and h.back:
 				e.ice=1.45 if paired(10) else .65
@@ -286,6 +315,8 @@ func move_hooks(dt):
 				shake=maxf(shake,.065)
 				fx(h.p,"snap",16,.18)
 			hit(e,dmg*(tune["mul"] if crit else 1)*(.5 if h.minor else 1),h.a*70*(1+has(6)))
+			if h.back and e.h<=0 and h.get("seal_id",0)==3 and not h.minor:
+				blast(e.p,47,13,"foam")
 			if lab and h.back and e.h<=0: lab.trigger(2)
 			if h.back and e.h<=0 and has(56) and not paw_bonus:
 				paw_bonus=true

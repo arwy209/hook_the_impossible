@@ -57,6 +57,9 @@ func _input(e):
 		preload("designer.gd").launch(self)
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if mode=="play" and diving and e.keycode!=KEY_ESCAPE:
+			if e.keycode==KEY_SPACE: resolve_deep()
+			return
 		if e.keycode==KEY_F11 or e.keycode==KEY_ENTER and e.alt_pressed:
 			apply_display(not actual_full(),resolution)
 			return
@@ -97,12 +100,12 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if not e.pressed:
 				suppress=false
-				if mode=="play" and catch_id>=0 and haul>=.48 and not config["自动收竿"]: land_fish()
+				if mode=="play" and not diving and catch_id>=0 and haul>=.48 and not config["自动收竿"]: land_fish()
 			elif mode=="play":
 				if shoal: fish_click(mouse); suppress=true
 				elif not stalls and not suppress and freeze<=0:
 					if try_pool(mouse): suppress=true
-					else: cast(p.direction_to(mouse) if mouse!=p else aim)
+					else: cast(cast_aim(p.direction_to(mouse) if mouse!=p else aim,mouse))
 			else:
 				suppress=true
 				for b in buttons:
@@ -113,34 +116,34 @@ func _input(e):
 						break
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if mode=="play":
-				if e.pressed: lock_on(mouse)
+				if e.pressed:
+					if catch_id>=0: push_deep()
+					elif shoal:
+						fish_click(mouse)
+						push_deep()
+					elif try_pool(mouse): push_deep()
+					else: lock_on(mouse)
 				else: release_line()
 			elif not e.pressed: cancel()
-func launch_trial():
-	var trip=load("res://scripts/trial.gd").new()
-	trip.harbor=self
-	visible=false
-	set_process(false)
-	set_process_input(false)
-	get_parent().add_child(trip)
-	return trip
-
 func action(id):
-	if id=="short_trip":
-		launch_trial()
-		return
 	if id!="free" or ttl<=0: release_slot=-1
 	ttl=0
 	var j=id.to_int()
 	match id:
 		"exit": get_tree().quit()
 		"start": pack=false; begin()
+		"assist": aim_help=not aim_help
+		"retry":
+			pack=false
+			begin(run_seed)
+
 		"pack": pack=true
 		"chart": pack=false
 		"equip": equip_slot(selected_fish)
 		"free":
 			if mode!="map" or not basket: return
 			if release_slot==selected_fish:
+				release_friend(basket[selected_fish])
 				say(FISH[basket[selected_fish]]+" 游回了海里")
 				remove_slot(selected_fish)
 				selected_fish=0
@@ -309,8 +312,6 @@ func _draw():
 	if mode=="play" and intro>0:
 		cinematic()
 		return
-	if mode=="title": button(42,306,198,"浅湾试航   /   GDD 02","short_trip",29)
-	if mode=="title" and OS.is_debug_build(): label(320,352,"F2  策划试航",11,ICE,true)
 	if mode=="play": hud()
 	elif mode!="title" and mode!="sink":
 		buttons.clear()
@@ -318,7 +319,7 @@ func _draw():
 	if mode=="settings" and preview>0:
 		box(84,277,472,6,Color(1,.85,.52,preview*config["闪光"]*.01))
 	if ttl>0 and not target:
-		if mode=="play": hint(Vector2(320,112 if stalls else 295),msg)
+		if mode=="play" and catch_id<0 and catch_flash<=0: hint(Vector2(320,112 if stalls else 295),msg)
 		elif mode in ["event","pledge","dock","map","voyages","weather"]:
 			box(120,2,400,17,INK)
 			label(320,15,msg,11,SUN,true)

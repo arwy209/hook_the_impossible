@@ -271,9 +271,42 @@ func parts_for(i):
 # 活饵与船舱
 var inlet=false
 var noisy=false
+var diving=false
+var dive_time=0.0
+var marks_on_fish=[]
+var return_fish=-1
+var released_at=-1
+var rescue_used=false
+var wake_zone=-1
+var deep_count=0
+var assists=0
+var last_hit={}
+var flotsam=[]
+var find_count=0
+var aim_help=false
+var catch_flash=0.0
+var held_prize=-1
+var held_sign=0
+const SIGNS=["","回声","汐光","碎浪"]
+const SIGN_INFO=["","每三投追加一投","每六投回复一格潮能","回钩击杀产生冲击波"]
+func fish_mark(slot):
+	return marks_on_fish[slot] if slot>=0 and slot<marks_on_fish.size() else 0
+func fish_name(slot):
+	return SIGNS[fish_mark(slot)]+FISH[basket[slot]]
+func deep_meter():
+	return .5-.5*cos(dive_time*3.6)
+func can_dive():
+	return catch_id>=0 and not diving  and basket.size()<storage()
+func release_friend(i):
+	if return_fish<0:
+		return_fish=i
+		released_at=zone
+func friend_ready():
+	return return_fish>=0 and (zone>released_at or index==11) and not rescue_used
+
 var equipped=-1
 var bonus_casts=0
-const LURES=["双翼 · 每两投分出两枚小钩","撕咬 · 回程命中造成流血","引灯 · 每三投使周围敌人暴露","背甲 · 每三投在钩尖生成消弹涡","导雷 · 每三投在钩尖放电","卷潮 · 每三投把敌人卷向钩尖","映月 · 每两投从侧面补一钩","","移动时每三投侧翼抛钩","近身回钩 +6 伤","主钩回程减速","每三投末端爆炸","飞出超过 130 后 +7 伤","每四投回钩消弹","逆向抛钩攻速 +30%","静止时每三投夹击"]
+const LURES=["双翼 · 每两投分出两枚小钩","撕咬 · 回程命中造成流血","引灯 · 每三投使周围敌人暴露","背甲 · 每三投在钩尖生成消弹涡","导雷 · 每三投在钩尖放电","卷潮 · 每三投把敌人卷向钩尖","映月 · 每两投从侧面补一钩","","移动时每三投侧翼抛钩","回收展开宽刃 · 近身 +6","主钩回程减速","每三投末端爆炸","远投贯穿 · 远端 +7","每四投回钩消弹","逆向抛钩攻速 +30%","静止时每三投夹击"]
 var PAIRS=[4,1,0,2,8,7,9,0,4,1,3,6,0,2,7,5]
 const COMBO=["海星使侧钩每投触发","鲨牙使回钩再加 3 伤","电囊让灯光同时放电","甲壳使消弹涡持续翻倍","雷云将放电改为每两投","漩涡让卷潮范围扩大","月亮使侧钩每投触发","","分裂使侧翼每两投触发","鲨牙令近身回伤再加 4","墨囊使减速延长","蟹钳令爆炸半径翻倍","电囊使远射再加 4","甲壳改为每两投","旋涡追加 15% 逆投攻速","触须令夹击每两投触发"]
 func lure():
@@ -286,6 +319,7 @@ func equip_slot(slot):
 	play("lock")
 	say(FISH[lure()]+"   "+LURES[lure()])
 func remove_slot(slot):
+	if slot<marks_on_fish.size(): marks_on_fish.remove_at(slot)
 	basket.remove_at(slot)
 	if equipped==slot: equipped=-1
 	elif equipped>slot: equipped-=1
@@ -329,7 +363,7 @@ var swell=0.0
 var fishing_rights=0
 func start_scene(boss):
 	intro_boss=boss
-	intro=2.8 if boss else 2.15
+	intro=1.75 if boss else 1.05
 	play("horn" if boss else "wake")
 
 var display_note=""
@@ -431,7 +465,7 @@ const TUNING=[
 	["首领","period3","狂潮周期",1.87,1.2,6,0.05],
 	["首领","pressure","开盾伤害占比",0.11,0.01,1,0.01],
 	["首领","shield","潮盾承伤比",0.105,0,1,0.005],
-	["首领","guard","盾持续秒",1.16,0,5,0.05],
+	["首领","guard","盾持续秒",0.84,0,5,0.05],
 	["首领","finalguard","终王盾秒",1.48,0,5,0.05],
 	["首领","fan","扇射速度",122,20,400,5],
 	["首领","molt","蜕壳硬直",0.48,0,3,0.02],
@@ -441,3 +475,10 @@ var tune={}
 func _init():
 	for row in TUNING: tune[row[1]]=row[3]
 var lab_rules=[]
+func synergy(f):
+	if 0 in cores:
+		if f in [1,9,13]: return "电囊  ·  主钩回程初击放电"
+		if f in [12,8,14]: return "电囊  ·  远投电流跃向邻敌"
+		if f in [4,5,11] and 7 in cores: return "电囊 × 漩涡  ·  涡心引雷"
+	if 3 in cores and f in [3,10,15]: return "墨囊  ·  船边落墨并消弹"
+	return ""
