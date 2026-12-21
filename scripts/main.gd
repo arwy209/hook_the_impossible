@@ -91,7 +91,9 @@ func _input(e):
 				if mode=="play": mode="stats"; cancel()
 				elif mode=="stats": mode="play"
 			KEY_F:
-				if mode=="play" and basket: equip_slot((equipped+1)%basket.size())
+				if mode=="play" and basket:
+					if rig and equipped==basket.size()-1: equip_slot(-1)
+					else: equip_slot((equipped+1)%basket.size())
 			KEY_F1:
 				if OS.is_debug_build() and mode in ["play","debug"]: mode="debug" if mode=="play" else "play"
 			KEY_E:
@@ -152,7 +154,7 @@ func action(id):
 
 		"pack": pack=true
 		"chart": pack=false
-		"equip": equip_slot(selected_fish)
+		"equip": equip_slot(-1 if rig and equipped==selected_fish else selected_fish)
 		"free":
 			if mode!="map" or not basket: return
 			if release_slot==selected_fish:

@@ -105,7 +105,7 @@ func test():
 	g.inv=0
 	g.squid(g.p+Vector2(95,0),g.p,32)
 	g.foes(.49)
-	g.foes(.2)
+	g.foes(.46)
 	assert(g.hp==5)
 	g.foes(.04)
 	assert(g.hp==4 and g.cause=="章鱼墨池")
@@ -122,7 +122,7 @@ func test():
 	e.p=g.p
 	g.foes(.01)
 	var hp=g.hp
-	assert(hp==3)
+	assert(hp==4) # Passive overlap is safe, even on a boss.
 	g.inv=0
 	g.time+=2
 	e.p=g.p
