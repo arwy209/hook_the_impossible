@@ -33,11 +33,11 @@ func test():
 					step(delay,fps)
 					if gesture=="twice": click(q,true)
 					if gesture!="tap": click(q,false)
-					step(2.2,fps)
+					step(3.8,fps)
 					got+=int(g.basket.size()==1)
 			assert(got==18)
 			print(fps," ",gesture," ",got,"/18")
 	g.queue_free()
 	await process_frame
-	await create_timer(.2).timeout
+	await create_timer(.9).timeout
 	quit()

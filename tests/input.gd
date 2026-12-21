@@ -44,11 +44,13 @@ func test():
 	await process_frame
 	assert(g.mode=="play" and g.intro>0)
 	key(KEY_SPACE)
-	assert(g.shoal.size()==2 and g.enemies.is_empty())
+	assert(g.shoal.size()==3 and g.enemies.is_empty())
 	var catch_type=g.shoal[0].loot
 	await tap(g.shoal[0].p.x,g.shoal[0].p.y)
 	assert(g.catch_id==0)
-	await create_timer(1.38).timeout
+	await create_timer(1.1).timeout
+	assert(g.bite_hold and g.basket.is_empty())
+	await tap(320,191)
 	assert(g.inlet and not g.enemies and g.lure()==catch_type)
 	key(KEY_B)
 	assert(g.mode=="map" and g.pack)

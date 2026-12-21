@@ -136,6 +136,13 @@ func begin(sd=0):
 	wake_zone=-1
 	catch_flash=0
 	held_prize=-1
+	net_used=0
+	net_hits=0
+	shoals_found=0
+	memory_fish=-1
+	echo_won=false
+	echo_item=-1
+	dock_find=-1
 	run_seed=sd if sd else randi()
 	rng.seed=run_seed
 	migration=posmod(run_seed,8)
@@ -217,7 +224,7 @@ func region(z):
 	discover(SEAS[z])
 	archipelago()
 	rooms=[]
-	var kinds=["鲸契","海战","宝藏","精英","海战","商店","奇遇","海战","精英","海战","海战","首领","秘境"]
+	var kinds=["鲸契","海战","宝藏","精英","海战","商店","奇遇","海战","精英","渔场","海战","首领","秘境"]
 	for j in [2,5,8]:
 		if rng.randf()<tune["swap"]:
 			var tmp=kinds[j]
@@ -262,6 +269,10 @@ func offer(n,exclude=[]):
 	return chosen
 func enter(i,landing=Vector2(117,180),fish_first=false):
 	diving=false
+	bite_hold=false
+	insured=false
+	reset_tether()
+	angling=false
 	catch_flash=0
 	intro=0
 	inlet=false
@@ -335,11 +346,17 @@ func enter(i,landing=Vector2(117,180),fish_first=false):
 				else: add_spot(CENTER,season_fish())
 			if room.kind=="秘境":
 				var drifted=flotsam.filter(func(v):return v not in bag)
-				if drifted:
+				if companion and not echo_won and zone>=1 and drifted:
+					room.reflection=drifted[0]
+					room.surveyed=true
+					add_spot(Vector2(294,178),7,true)
+					room.spots.back().mirror=true
+				elif drifted:
 					room.salvage=drifted
 					drops.append({p=CENTER,box=true})
 				if sky and not abyss_run: drops.append({p=Vector2(475,172),gate=true})
 				else: drops.append({p=CENTER,coin=true})
+			if room.kind=="渔场": lagoon()
 			if room.kind=="奇遇": drops.append({p=CENTER,event=true})
 	arrange()
 	if room.clear: expose()
@@ -412,13 +429,21 @@ func cleared():
 	energy=mini(cap(),energy+charge_gain(room.kind))
 	gain_time=3.4
 	gain_text="清场 +%d 格  ·  %d/%d"%[cells(energy-before),cells(energy),cells(cap())]
-	var coins=tune["kingcoin"] if index==11 else (tune["elitecoin"] if elite else tune["coin"] if index in [4,10] else 0)
+	var coins=room.get("bounty",0) if room.has("bounty") else tune["kingcoin"] if index==11 else (tune["elitecoin"] if elite else tune["coin"] if index in [4,10] else 0)
 	if charter==2 and room.kind=="海战": coins=0
 	for j in coins: drops.append({p=bounds(p+Vector2.from_angle(j*2.4)*rng.randf_range(10,61)),coin=true})
 	if (has(18) and rng.randf()<.18) or index==11: hp=mini(6,hp+1)
 	if rng.randf()<tune["med"]: med=1
 	if index==11 and zone==4: drops.append({p=Vector2(292,205),box=true})
-	if room.w==9 and wonders:
+	if room.has("duel"):
+		echo_won=true
+		if echo_item>=0 and echo_item not in bag:
+			bag.append(echo_item)
+			flotsam.erase(echo_item)
+			discover(ITEMS[echo_item][1])
+			say("失物归船   "+ITEMS[echo_item][1],3)
+		play("rare")
+	elif room.w==9 and wonders:
 		room.stars=[Vector2(205,97),Vector2(469,259)]
 		say("驶过两枚星点，再用六格潮能拉起月影",6)
 	elif room.get("taken",false) and room.spots: say("守兽失能 · 鱼群回来了，点水纹下钩",2.4)
@@ -437,6 +462,19 @@ func collect(dt):
 			if not room.stars: key=true; say("月影已解封")
 func interact():
 	if diving: return
+	if bite_hold:
+		var f=shoal[catch_id]
+		bite_hold=false
+		angling=false
+		catch_id=-1
+		haul=0
+		if inlet: shoal.erase(f)
+		else:
+			room.spots.erase(f)
+			shoal=[]
+		play("return")
+		say("松线了   这一处水纹已散",1)
+		return
 	if inlet:
 		if catch_id<0: leave_cove()
 		return
@@ -519,6 +557,7 @@ func finish(win):
 	if win:
 		ending="倒影替我靠岸" if abyss_run and sky==7 else ("永夜灯港" if sky&2 else ("无雷的清晨" if sky&1 else ("双船归港" if sky&4 else "归港")))
 		if find_count>=2 and assists and not (abyss_run and sky==7): ending="洄游者的灯火"
+		if echo_won: ending="两艘船的清晨"
 		if ending not in profile.finales: profile.finales.append(ending)
 	profile.runs+=1
 	profile.wins+=int(win)
@@ -534,6 +573,7 @@ func finish(win):
 	play("win" if win else "fail")
 func tick(dt,dir,mouse,fire):
 	time+=dt
+	tension_tick(dt)
 	catch_flash-=dt
 	paw_time-=dt
 	hit_pause-=dt
@@ -561,6 +601,7 @@ func tick(dt,dir,mouse,fire):
 	scar-=dt
 	if friend_ready() and enemies and hp<=3 and age>1.2:
 		var guest=return_fish
+		memory_fish=guest
 		return_fish=-1
 		rescue_used=true
 		assists+=1
@@ -575,7 +616,7 @@ func tick(dt,dir,mouse,fire):
 		expose()
 		if catch_id<0:
 			for f in room.spots:
-				if f.loot==7:
+				if f.loot==7 and not f.has("mirror"):
 					f.p=Vector2(p.x+sin(time*2)*3,p.y+39 if p.y<265 else p.y-39)
 					f.home=f.p
 	if inlet:
@@ -674,16 +715,23 @@ func trade():
 	else:
 		contract=room.goods.find(a.id)
 		mode="pledge"
-func sign_contract():
+func sign_contract(offering=false):
 	if mode!="pledge" or room.used or contract<0: return
 	var id=room.goods[contract]
 	if id in bag: return
+	if offering:
+		if fish_mark(equipped)<=0: return
+		remove_slot(equipped)
+		selected_fish=0
+		complete_deal(id,true)
+		return
 	if contract==0 and cap()-tune["pledge"]*50<100: say("至少保留两格潮能"); return
 	if contract==1 and hp<=2: say("至少保留一滴血"); return
 	if contract==1 and paw_debt>=4: say("猫爪契约已达上限"); return
 	complete_deal(id)
-func complete_deal(id):
-	if contract==0:
+func complete_deal(id,offering=false):
+	if offering: play("rare")
+	elif contract==0:
 		pledged+=tune["pledge"]*50
 		energy=mini(cap(),energy)
 	else:
@@ -778,7 +826,7 @@ func try_pool(x):
 	if not room.clear or target: return false
 	for spot in room.spots:
 		if spot.p.distance_to(x)<=34:
-			if basket.size()>=storage() and spot.loot!=7:
+			if basket.size()>=storage() and spot.loot!=7 and spot.get("sign_id","shoal")=="shoal":
 				say("鱼舱已满   B 整理后再钓",1.6)
 				return true
 			shoal=[spot]
@@ -809,8 +857,73 @@ func prepare_fish():
 		var id=([12,0,2,12] if i==0 else [9,1,3,9])[pick]
 		shoal.append({p=home,home=home,loot=id,rough=i==1})
 	ttl=0
+	var glint=Vector2(477,108)
+	shoal.append({p=glint,home=glint,loot=1,rough=false,sign_id="wreck"})
+func lagoon():
+	# One tide, three signs. The seed fixes the contents even on a revisit.
+	room.surveyed=true
+	room.visits_left=1
+	var dice=RandomNumberGenerator.new()
+	dice.seed=run_seed+zone*1171+551
+	var start=dice.randi_range(0,2)
+	for j in 3:
+		var pos=[Vector2(150,136),Vector2(315,222),Vector2(485,125)][j]
+		var sign_id=(j+start)%3
+		var kind=["shoal","wreck","hunter"][sign_id]
+		var id=[season_fish(),dice.randi_range(0,3),dice.randi_range(8,15)][sign_id]
+		add_spot(pos,id,sign_id==2)
+		room.spots.back().sign_id=kind
+
+func drain_water(f):
+	if f.has("sign_id"):
+		room.spots.clear()
+		room.visits_left=0
+	else: room.spots.erase(f)
+
+func try_salvage(f):
+	if not f.has("sign_id"): return false
+	shoals_found+=1
+	if f.sign_id=="shoal": return false
+	var big=f.has("mark")
+	drain_water(f)
+	catch_id=-1
+	shoal=[]
+	haul=0
+	if f.sign_id=="wreck":
+		var relics=source_pool("奇遇" if big else "商店").filter(func(id):return id not in bag and available(item_flag(id)) and GRADES[id]<=(4 if big else 1))
+		if relics:
+			var id=relics[posmod(run_seed+zone*331,relics.size())]
+			bag.append(id)
+			discover(ITEMS[id][1])
+			if inlet: dock_find=id
+			play("chest")
+			fx(f.p,"star",55,.55)
+			say(ITEMS[id][1]+"   "+ITEMS[id][2],3.4)
+		else:
+			gold+=5
+			say("沉船钱匣   +5 金")
+		return true
+	# Pulling a predator out of hiding opens its weak point before the first attack.
+	room.clear=false
+	room.hunted=true
+	waves=0
+	var beast_id=[2,3,6,5,0,2][zone]
+	if big: beast_id=8 if zone%2==0 else 9
+	var hunter=spawn(beast_id,f.home)
+	hunter.h=roundi(hunter.h*(1.7+.34*zone))
+	hunter.max_hp=hunter.h
+	hunter.t=1.45
+	hunter.open=2.25
+	room.bounty=6 if big else 3
+	inv=1.15
+	fx(hunter.p,"foam",56,.5)
+	play("roar")
+	say(enemy_name(hunter)+"  ·  出水了！",1.1)
+	return true
+
 func push_deep():
 	if not can_dive(): return
+	bite_hold=false
 	diving=true
 	dive_time=0
 	play("haul")
@@ -827,7 +940,12 @@ func resolve_deep():
 		land_fish(true)
 		play("rare")
 	else:
-		if not inlet: room.spots.erase(f)
+		if insured:
+			insured=false
+			haul=.5
+			land_fish(false)
+			return
+		if not inlet: drain_water(f)
 		else: noisy=f.rough
 		shoal=[]
 		catch_id=-1
@@ -839,17 +957,28 @@ func fish_click(x):
 		resolve_deep()
 		return
 	if catch_id>=0:
+		if bite_hold:
+			land_fish(true)
+			return
 		if not config["自动收竿"] and haul>=.48: land_fish(true)
 		return
 	for j in shoal.size():
 		if shoal[j].p.distance_to(x)<42:
 			catch_id=j
+			angling=false
+			insured=false
+			bite_age=0
+			bite_hold=false
 			haul=0
 			play("cast")
 			ttl=0
 			return
 	say("点水纹钓鱼  ·  E 穿过潮门",1.2)
 func drift(dt):
+	if catch_id>=0 and bite_hold and not diving:
+		bite_age+=dt
+		if bite_age>2.6: land_fish(false)
+		return
 	if diving:
 		dive_time+=dt
 		if dive_time>=3.45: resolve_deep()
@@ -866,7 +995,12 @@ func drift(dt):
 			if haul-dt/span<.25: play("haul")
 			f.p=f.home.lerp(p,clampf((haul-.25)*.97,0,.77))+Vector2(0,sin(haul*32)*9)
 			if haul>=tune["goldlow"] and haul-dt/span<tune["goldlow"]: play("ready")
-			if haul>=1.16 or config["自动收竿"] and haul>=.83: land_fish(false)
+			if angling and haul>=.65 and not config["自动收竿"]:
+				bite_hold=true
+				f.p=f.home.lerp(p,.27)
+				haul=.72
+				play("haul")
+			elif haul>=1.16 or config["自动收竿"] and haul>=.83: land_fish(false)
 		return
 func land_fish(manual=true):
 	if diving: return
@@ -874,6 +1008,27 @@ func land_fish(manual=true):
 	var f=shoal[catch_id]
 	var j=f.loot
 	if haul<.48: return
+	bite_hold=false
+	insured=false
+	if f.has("mirror"):
+		if f.has("mark"): energy=mini(cap(),energy+100)
+		shoal=[]
+		catch_id=-1
+		room.spots.clear()
+		room.clear=false
+		room.duel=true
+		echo_item=room.reflection
+		waves=0
+		var echo=spawn(8,Vector2(475,174))
+		echo.mirror=true
+		echo.h=230+72*zone
+		echo.max_hp=echo.h
+		echo.t=1.6
+		inv=1.1
+		play("horn")
+		say("另一艘船  ·  "+ITEMS[echo_item][1],2)
+		return
+	if try_salvage(f): return
 	var perfect=manual and haul>=tune["goldlow"] and haul<=tune["goldhigh"]
 	var overflow=basket.size()>=storage()
 	var first=FISH[j] not in profile.seen
@@ -885,7 +1040,7 @@ func land_fish(manual=true):
 		if noisy:
 			biome=(biome+2)%3
 			migration=migration^7
-	elif not overflow or j==7: room.spots.erase(f)
+	elif not overflow or j==7: drain_water(f)
 	else: f.p=f.home
 	if perfect and (not overflow or j==7):
 		if lab: lab.trigger(8)

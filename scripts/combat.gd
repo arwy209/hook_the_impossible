@@ -44,6 +44,11 @@ func hurt(src,n=1,origin=Vector2.INF):
 			play("fail")
 func hit(e,n,kick=Vector2.ZERO):
 	if e.h<=0: return
+	if e.get("brittle",false) and e.ice>0:
+		e.brittle=false
+		n+=18
+		fx(e.p,"snap",28,.28)
+		play("crack")
 	if e==target and e.i<11: n=minf(n,maxi(0,e.h-1))
 	if n<=0: return
 	if has(54) and e.lost>=0: n*=2
@@ -345,6 +350,7 @@ func move_hooks(dt):
 			fx(p,"foam",7)
 			if h.main: play("return")
 func cancel():
+	anchor_set=false
 	if target:
 		target={}
 		say("断线了 · 潮能保留",1)
@@ -504,3 +510,107 @@ func counter_at(x):
 	return false
 func discover(_s):
 	pass
+func set_tether(x):
+	if anchor_set or anchor_wait>0 or target or not enemies or hp<=0: return
+	var a=p.direction_to(x)
+	if a==Vector2.ZERO: a=Vector2.RIGHT
+	anchor_at=bounds(p+a*clampf(p.distance_to(x),70,reach_px()+54))
+	for rock in reefs:
+		if rock.kind==1 and near(rock.p,p,anchor_at)<rock.r:
+			anchor_at=p.move_toward(anchor_at,maxf(0,p.distance_to(rock.p)-rock.r))
+	anchor_age=0
+	anchor_lure=lure()
+	anchor_set=true
+	latched=[]
+	play("haul")
+	fx(anchor_at,"foam",21)
+
+func tension_tick(dt):
+	anchor_wait=maxf(0,anchor_wait-dt)
+	for beam in line_burst.duplicate():
+		beam.t-=dt
+		if beam.t<=0: line_burst.erase(beam)
+	if not anchor_set: return
+	anchor_age+=dt
+	if anchor_age>=.36 and anchor_age-dt<.36: play("ready")
+	if anchor_age>=.36:
+		for point in strands():
+			for mob in enemies:
+				if mob.born>.28 or mob in latched: continue
+				if near(mob.p,p,point)<=mob.r+strand_width():
+					latched.append(mob)
+					fx(mob.p,"star",11,.16)
+	if has(7):
+		for mob in enemies:
+			var closest=Geometry2D.get_closest_point_to_segment(mob.p,p,anchor_at)
+			if mob.i<11 and mob.p.distance_to(closest)<58: mob.v+=mob.p.direction_to(closest)*dt*460
+	if anchor_age>=1.8 or p.distance_to(anchor_at)>reach_px()+148: snap_tether()
+
+func snap_tether():
+	auto_anchor=false
+	if not anchor_set: return
+	anchor_set=false
+	var kind=technique(anchor_lure)
+	var charged=anchor_age>=.36
+	var end=anchor_at
+	anchor_wait=1.75 if charged else .75
+	var span=p.distance_to(end)
+	var mid=(p+end)*.5
+	var radius=strand_width()
+	var wires=strands()
+	net_used+=1
+	var marked=[]
+	for point in wires:
+		line_burst.append({a=p,b=point,t=.26})
+		if kind=="鳞盾" or has(26):
+			for h in hazards.duplicate():
+				if h.k=="shot" and near(h.p,p,point)<45:
+					hazards.erase(h)
+					fx(h.p,"foam",10)
+		for mob in enemies.duplicate():
+			if mob in marked or mob.born>.28: continue
+			if mob not in latched and near(mob.p,p,point)>mob.r+radius: continue
+			marked.append(mob)
+			var n=10+back_power()+has(4)*4
+			if kind=="穿刺": n+=int(span/12)
+			if 0 in cores: n+=6+has(10)*6
+			if kind=="引灯" and mob.lost<0: mob.open=maxf(2.1,mob.open)
+			if kind=="冰裂":
+				mob.ice=2
+			if kind=="涡心" or 6 in cores:
+				mob.v=mob.p.direction_to(mid)*470
+			hit(mob,n if charged else 6)
+			if kind=="冰裂" and charged: mob.brittle=true
+			fx(mob.p,"zap" if 0 in cores else "cut",21)
+	latched=[]
+	net_hits+=marked.size()
+	if charged:
+		if 0 in cores:
+			var links=0
+			for conductive in marked:
+				for other in enemies.duplicate():
+					if other in marked or other.p.distance_to(conductive.p)>88+has(10)*36: continue
+					if links>=3: break
+					links+=1
+					line_burst.append({a=conductive.p,b=other.p,t=.19})
+					hit(other,8+has(10)*5)
+					fx(other.p,"zap",20)
+		if kind=="鱼群":
+			for j in 5:
+				var origin=p.lerp(end,(j+1)/6.0)
+				var closest={}
+				for e in enemies:
+					if not closest or origin.distance_to(e.p)<origin.distance_to(closest.p): closest=e
+				if closest:
+					hook(origin,origin.direction_to(closest.p),true,false,145)
+					fx(origin,"star",12)
+		if kind=="风暴" or 8 in cores:
+			for j in 3: blast(p.lerp(end,(j+1)/3.0),32,12,"bolt")
+		if kind=="重炮" or has(9): blast(end,66,26,"boom")
+		if kind=="涡心" or 7 in cores: field(mid,"pull",100,1.6)
+		if kind=="鳞盾": inv=maxf(inv,.48)
+		if marked:
+			freeze=maxf(freeze,.052)
+			shake=maxf(shake,.15)
+	play("slice" if marked else "return")
+	fx(end,"foam",25)

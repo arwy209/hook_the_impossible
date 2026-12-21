@@ -51,12 +51,22 @@ func back_action():
 		"play": cancel(); mode="pause"
 		_: mode="play"
 func _input(e):
+	if e is InputEventKey and e.keycode==KEY_SHIFT and not e.echo and mode=="play" and intro<=0 and not shoal and not inlet and not lab:
+		if e.pressed: set_tether(get_local_mouse_position())
+		else: snap_tether()
+		return
 	if lab!=null:
 		if lab.capture(e): return
 	elif OS.is_debug_build() and e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2:
 		preload("designer.gd").launch(self)
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if mode=="play" and bite_hold and e.keycode==KEY_SPACE:
+			if energy>=50 and not insured and can_dive():
+				insured=true
+				energy-=50
+				push_deep()
+			return
 		if mode=="play" and diving and e.keycode!=KEY_ESCAPE:
 			if e.keycode==KEY_SPACE: resolve_deep()
 			return
@@ -100,12 +110,15 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if not e.pressed:
 				suppress=false
+				left_age=0
+				if auto_anchor and mode=="play": snap_tether()
 				if mode=="play" and not diving and catch_id>=0 and haul>=.48 and not config["自动收竿"]: land_fish()
 			elif mode=="play":
 				if shoal: fish_click(mouse); suppress=true
 				elif not stalls and not suppress and freeze<=0:
 					if try_pool(mouse): suppress=true
 					else: cast(cast_aim(p.direction_to(mouse) if mouse!=p else aim,mouse))
+				if catch_id>=0 and not diving: angling=true
 			else:
 				suppress=true
 				for b in buttons:
@@ -170,6 +183,7 @@ func action(id):
 		"full": apply_display(not actual_full(),resolution)
 		"720","1080": apply_display(false,j)
 		"skip": mode="play"
+		"gift": sign_contract(true)
 		"sign": sign_contract()
 		"accept":
 			match room.event:
@@ -284,6 +298,14 @@ func _process(dt):
 		# 低帧率分步推进，避免冲刺、回钩穿透及整局变慢。
 		var remaining=minf(.15,dt)*(.64 if target and slow>0 else 1.0)
 		var held=(lab==null or not lab.over_panel()) and not suppress and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if held and not shoal and not inlet and enemies and not target:
+			left_age+=remaining
+			if left_age>=.22 and left_age-remaining<.22 and not anchor_set:
+				set_tether(mouse)
+				auto_anchor=anchor_set
+		else:
+			left_age=0
+			if auto_anchor: snap_tether()
 		while remaining>0 and mode=="play" and intro<=0:
 			var step=minf(remaining,.018)
 			tick(step,dir,mouse,held)
@@ -319,7 +341,7 @@ func _draw():
 	if mode=="settings" and preview>0:
 		box(84,277,472,6,Color(1,.85,.52,preview*config["闪光"]*.01))
 	if ttl>0 and not target:
-		if mode=="play" and catch_id<0 and catch_flash<=0: hint(Vector2(320,112 if stalls else 295),msg)
+		if mode=="play" and catch_id<0 and catch_flash<=0 and not anchor_set: hint(Vector2(320,112 if stalls else 295),msg)
 		elif mode in ["event","pledge","dock","map","voyages","weather"]:
 			box(120,2,400,17,INK)
 			label(320,15,msg,11,SUN,true)
