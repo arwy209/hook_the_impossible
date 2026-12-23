@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="hook the impossible"
-run/main_scene="res://sea.tscn"
+run/main_scene="res://undertow_demo/game.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

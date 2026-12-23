@@ -1,3 +1,5 @@
+> **TASK-009 · 三海 Demo 待评审** 项目默认启动三海试玩版。使用 Godot 4.7.2 导入项目后按 F5。旧版仍可打开 sea.tscn。 [当前设计](docs/TIDE_GDD.md) · [验证记录](docs/TIDE_QA.md) 。以下保留此前记录。
+
 # Hook the Impossible · 连海神都能钓
 
 Godot 4.7.2 · 2D 海域探索动作肉鸽。在 Godot 中导入 project.godot 并运行。Windows 可用 Play-Fullscreen.cmd，启动器优先查找本机 D 盘引擎，其次查找 PATH 中的 godot。
